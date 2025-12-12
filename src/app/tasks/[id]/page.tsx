@@ -1,0 +1,629 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import { useAuthStore } from "@/store/authStore";
+import { Task } from "@/types/task";
+import {
+  ArrowLeft,
+  Calendar,
+  User,
+  MessageSquare,
+  Send,
+  Clock,
+  Edit3,
+  CheckCircle,
+  AlertCircle,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { format } from "date-fns";
+import axios from "@/lib/axios";
+import { useNotificationStore } from "@/store/notificationStore";
+import { initializeSocket } from "@/lib/socket";
+
+interface TaskDetailPageProps {
+  params: Promise<{
+    id: string;
+  }>;
+}
+
+export default function TaskDetailPage({ params }: TaskDetailPageProps) {
+  const { user, isAuthenticated } = useAuthStore();
+  const { addNotification } = useNotificationStore();
+  const router = useRouter();
+  const [task, setTask] = useState<Task | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [newComment, setNewComment] = useState("");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isAddingComment, setIsAddingComment] = useState(false);
+  const [taskId, setTaskId] = useState<string>("");
+
+  const fetchTask = useCallback(async () => {
+    if (!taskId) return;
+
+    try {
+      setIsLoading(true);
+      setError("");
+      const response = await axios.get(`/tasks/${taskId}`);
+      setTask(response.data.data.task);
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to load task details";
+      setError(errorMessage);
+      addNotification({
+        type: "error",
+        title: "Failed to Load Task",
+        message: errorMessage,
+        duration: 5000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [taskId, addNotification]);
+
+  useEffect(() => {
+    const getParams = async () => {
+      const resolvedParams = await params;
+      setTaskId(resolvedParams.id);
+    };
+    getParams();
+  }, [params]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      router.push("/login");
+      return;
+    }
+
+    if (taskId) {
+      fetchTask();
+
+      // Set up socket listeners for real-time updates
+      const token = localStorage.getItem("accessToken");
+      if (token) {
+        const socket = initializeSocket(token);
+
+        // Listen for status changes
+        socket.on("task:status_changed", (data: any) => {
+          const currentTaskId = taskId;
+          if (data.data.taskId === currentTaskId && data.data.task) {
+            setTask(data.data.task);
+            addNotification({
+              type: "info",
+              title: "Status Updated",
+              message: `Task status changed to ${getStatusText(data.data.task.status)}`,
+              duration: 3000,
+            });
+          }
+        });
+
+        // Listen for comment additions
+        socket.on("task:comment_added", (data: any) => {
+          const currentTaskId = taskId;
+          if (data.data.taskId === currentTaskId && data.data.task) {
+            setTask(data.data.task);
+            // Don't show notification if we're the one who added the comment
+            // (it's already shown locally)
+          }
+        });
+
+        // Listen for general task updates
+        socket.on("task:updated", (data: any) => {
+          const currentTaskId = taskId;
+          if (data.data.taskId === currentTaskId && data.data.task) {
+            setTask(data.data.task);
+          }
+        });
+
+        // Cleanup on unmount
+        return () => {
+          socket.off("task:status_changed");
+          socket.off("task:comment_added");
+          socket.off("task:updated");
+        };
+      }
+    }
+  }, [isAuthenticated, router, taskId, fetchTask, addNotification]);
+
+  const updateTaskStatus = async (
+    status: "pending" | "in_progress" | "completed"
+  ) => {
+    if (!task) return;
+
+    try {
+      setIsUpdatingStatus(true);
+      const currentTaskId = (task as any).id || task._id;
+      const response = await axios.put(`/tasks/${currentTaskId}/status`, { status });
+      setTask(response.data.data.task);
+
+      // Show success notification
+      addNotification({
+        type: "success",
+        title: "Status Updated",
+        message: `Task "${task.title}" status changed to ${getStatusText(
+          status
+        )}`,
+        duration: 4000,
+      });
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to update task status";
+      setError(errorMessage);
+
+      addNotification({
+        type: "error",
+        title: "Update Failed",
+        message: errorMessage,
+        duration: 5000,
+      });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const addComment = async () => {
+    if (!task || !newComment.trim()) return;
+
+    try {
+      setIsAddingComment(true);
+      const currentTaskId = (task as any).id || task._id;
+      const response = await axios.post(`/tasks/${currentTaskId}/comments`, {
+        message: newComment.trim(),
+      });
+      setTask(response.data.data.task);
+      setNewComment("");
+
+      // Show success notification
+      addNotification({
+        type: "success",
+        title: "Comment Added",
+        message: "Your comment has been added to the task",
+        duration: 3000,
+      });
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to add comment";
+      setError(errorMessage);
+
+      addNotification({
+        type: "error",
+        title: "Comment Failed",
+        message: errorMessage,
+        duration: 5000,
+      });
+    } finally {
+      setIsAddingComment(false);
+    }
+  };
+
+  // Normalize status to lowercase for consistent comparison
+  const normalizeStatus = (status: string) => status.toLowerCase();
+
+  const getStatusColor = (status: string) => {
+    const normalizedStatus = normalizeStatus(status);
+    switch (normalizedStatus) {
+      case "pending":
+        return "bg-gradient-to-r from-yellow-500/30 to-orange-500/30 text-yellow-300 border-yellow-500/50 shadow-lg shadow-yellow-500/20";
+      case "in_progress":
+        return "bg-gradient-to-r from-blue-500/30 to-cyan-500/30 text-blue-300 border-blue-500/50 shadow-lg shadow-blue-500/20";
+      case "completed":
+        return "bg-gradient-to-r from-green-500/30 to-emerald-500/30 text-green-300 border-green-500/50 shadow-lg shadow-green-500/20";
+      default:
+        return "bg-gradient-to-r from-gray-500/30 to-gray-600/30 text-gray-300 border-gray-500/50";
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    const normalizedStatus = normalizeStatus(status);
+    switch (normalizedStatus) {
+      case "pending":
+        return <Clock className="h-4 w-4" />;
+      case "in_progress":
+        return <AlertCircle className="h-4 w-4" />;
+      case "completed":
+        return <CheckCircle className="h-4 w-4" />;
+      default:
+        return <Clock className="h-4 w-4" />;
+    }
+  };
+
+  const getStatusText = (status: string) => {
+    switch (status) {
+      case "pending":
+        return "Pending";
+      case "in_progress":
+        return "In Progress";
+      case "completed":
+        return "Completed";
+      default:
+        return status;
+    }
+  };
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen cosmic-gradient">
+        <motion.div
+          className="relative"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+        >
+          <div className="animate-spin rounded-full h-16 w-16 border-4 border-purple-500 border-t-transparent glow-purple"></div>
+          <Sparkles className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 h-8 w-8 text-purple-400 animate-pulse" />
+        </motion.div>
+      </div>
+    );
+  }
+
+  if (!task) {
+    return (
+      <div className="min-h-screen cosmic-gradient flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-12 text-center max-w-md"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring" }}
+            className="inline-block mb-6"
+          >
+            <AlertCircle className="h-20 w-20 text-gray-600 mx-auto opacity-50" />
+          </motion.div>
+          <h2 className="text-2xl font-bold text-white mb-3">Task not found</h2>
+          <p className="text-gray-400 mb-6">
+            The task you&apos;re looking for doesn&apos;t exist or has been deleted.
+          </p>
+          <motion.button
+            whileHover={{ scale: 1.05, y: -2 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => router.push("/tasks")}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl text-white font-semibold glow-purple hover:glow-blue transition-all"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            Back to Tasks
+          </motion.button>
+        </motion.div>
+      </div>
+    );
+  }
+
+  const isOverdue = task.deadline && new Date(task.deadline) < new Date();
+  const assignedToId = (task.assignedTo as any)?.id || task.assignedTo?._id;
+  const userId = (user as any)?.id || user?._id;
+  const canUpdateStatus = assignedToId === userId || user?.role === "CEO";
+  const canAddComments = true; // All authenticated users can comment
+
+  return (
+    <div className="min-h-screen cosmic-gradient pb-12">
+      {/* Background decorations */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-purple-500/5 rounded-full blur-3xl animate-float" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '1s' }} />
+      </div>
+
+      <div className="space-y-8 relative z-10">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="flex items-center justify-between"
+        >
+          <motion.button
+            whileHover={{ scale: 1.05, x: -5 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => router.push("/tasks")}
+            className="inline-flex items-center gap-2 px-4 py-2 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
+          >
+            <ArrowLeft className="h-5 w-5" />
+            Back to Tasks
+          </motion.button>
+        </motion.div>
+
+        {/* Task Details Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-8"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 mb-8">
+            <div className="flex-1">
+              <div className="flex items-center gap-4 mb-4">
+                <h1 className="text-3xl sm:text-4xl font-bold text-gradient">
+                  {task.title}
+                </h1>
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.3, type: "spring" }}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border-2 backdrop-blur-sm ${getStatusColor(
+                    task.status
+                  )} ${
+                    task.status === "pending" ? "glow-pulse" :
+                    task.status === "in_progress" ? "animate-pulse" :
+                    task.status === "completed" ? "glow-purple" : ""
+                  }`}
+                >
+                  {getStatusIcon(task.status)}
+                  <span className="capitalize drop-shadow-lg">
+                    {getStatusText(task.status).replace("_", " ")}
+                  </span>
+                </motion.span>
+              </div>
+              <p className="text-lg text-gray-300 leading-relaxed">
+                {task.description}
+              </p>
+            </div>
+          </div>
+
+          {/* Task Info Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4">
+                Task Information
+              </h3>
+              
+              <div className="flex items-center gap-3 text-gray-300">
+                <div className="p-2 rounded-lg bg-purple-500/20 border border-purple-500/30">
+                  <User className="h-5 w-5 text-purple-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Assigned to</p>
+                  <p className="font-semibold text-white">
+                    {task.assignedTo?.name || "Unassigned"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 text-gray-300">
+                <div className="p-2 rounded-lg bg-blue-500/20 border border-blue-500/30">
+                  <User className="h-5 w-5 text-blue-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Created by</p>
+                  <p className="font-semibold text-white">
+                    {task.createdBy?.name || "Unknown"}
+                  </p>
+                </div>
+              </div>
+
+              {task.deadline && (
+                <div className="flex items-center gap-3 text-gray-300">
+                  <div className={`p-2 rounded-lg border ${
+                    isOverdue
+                      ? "bg-red-500/20 border-red-500/30"
+                      : "bg-yellow-500/20 border-yellow-500/30"
+                  }`}>
+                    <Calendar className={`h-5 w-5 ${
+                      isOverdue ? "text-red-400" : "text-yellow-400"
+                    }`} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1">Deadline</p>
+                    <p className={`font-semibold ${
+                      isOverdue ? "text-red-400" : "text-white"
+                    }`}>
+                      {format(new Date(task.deadline), "MMM dd, yyyy HH:mm")}
+                      {isOverdue && (
+                        <span className="ml-2 text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded border border-red-500/30">
+                          Overdue
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 text-gray-300">
+                <div className="p-2 rounded-lg bg-gray-500/20 border border-gray-500/30">
+                  <Clock className="h-5 w-5 text-gray-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Created</p>
+                  <p className="font-semibold text-white">
+                    {format(new Date(task.createdAt), "MMM dd, yyyy HH:mm")}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Status Update Section */}
+            {canUpdateStatus && (
+              <div className="space-y-4">
+                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                  <Edit3 className="h-4 w-4" />
+                  Update Status
+                </h3>
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    { status: "pending" as const, label: "Pending", color: "yellow" },
+                    { status: "in_progress" as const, label: "In Progress", color: "blue" },
+                    { status: "completed" as const, label: "Completed", color: "green" },
+                  ].map(({ status, label, color }) => {
+                    const isActive = task.status === status;
+                    const getActiveClasses = () => {
+                      switch (color) {
+                        case "yellow":
+                          return "bg-yellow-500/30 text-yellow-400 border-2 border-yellow-500/50 glow-purple";
+                        case "blue":
+                          return "bg-blue-500/30 text-blue-400 border-2 border-blue-500/50 glow-blue";
+                        case "green":
+                          return "bg-green-500/30 text-green-400 border-2 border-green-500/50 glow-purple";
+                        default:
+                          return "glass-card text-gray-400 border border-purple-500/30";
+                      }
+                    };
+                    
+                    return (
+                      <motion.button
+                        key={status}
+                        whileHover={{ scale: !isActive ? 1.05 : 1, y: -2 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => updateTaskStatus(status)}
+                        disabled={isUpdatingStatus || isActive}
+                        className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                          isActive
+                            ? getActiveClasses()
+                            : "glass-card text-gray-400 border border-purple-500/30 hover:border-purple-500/50 hover:text-white"
+                        } disabled:opacity-50 disabled:cursor-not-allowed`}
+                      >
+                        {label}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                {isUpdatingStatus && (
+                  <div className="flex items-center gap-2 text-sm text-gray-400">
+                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-purple-500 border-t-transparent"></div>
+                    Updating status...
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Comments Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-8"
+        >
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 rounded-lg bg-purple-500/20 border border-purple-500/30">
+              <MessageSquare className="h-5 w-5 text-purple-400" />
+            </div>
+            <h3 className="text-xl font-bold text-white">
+              Comments <span className="text-purple-400">({task.comments.length})</span>
+            </h3>
+          </div>
+
+          {/* Add Comment */}
+          {canAddComments && (
+            <div className="mb-8">
+              <div className="flex gap-3">
+                <div className="flex-1 relative">
+                  <input
+                    type="text"
+                    value={newComment}
+                    onChange={(e) => setNewComment(e.target.value)}
+                    placeholder="Add a comment..."
+                    className="w-full px-4 py-3 pr-12 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15"
+                    onKeyPress={(e) => e.key === "Enter" && !isAddingComment && addComment()}
+                    disabled={isAddingComment}
+                  />
+                </div>
+                <motion.button
+                  whileHover={{ scale: 1.05, y: -2 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={addComment}
+                  disabled={!newComment.trim() || isAddingComment}
+                  className="px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl text-white font-semibold glow-purple hover:glow-blue disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2"
+                >
+                  {isAddingComment ? (
+                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+                  ) : (
+                    <>
+                      <Send className="h-5 w-5" />
+                      <span>Send</span>
+                    </>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+          )}
+
+          {/* Comments List */}
+          <div className="space-y-4">
+            <AnimatePresence mode="wait">
+              {task.comments.length === 0 ? (
+                <motion.div
+                  key="empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="text-center py-12"
+                >
+                  <MessageSquare className="h-16 w-16 text-gray-600 mx-auto mb-4 opacity-50" />
+                  <p className="text-gray-400">No comments yet. Be the first to comment!</p>
+                </motion.div>
+              ) : (
+                task.comments.map((comment, index) => {
+                  const commentId = (comment as any).id || comment._id;
+                  // Backend returns 'user' relation, but we support both 'user' and 'createdBy' for compatibility
+                  const commentAuthor = comment.user || comment.createdBy;
+                  const authorName = commentAuthor?.name || "Unknown";
+                  const authorInitial = authorName.charAt(0).toUpperCase();
+                  
+                  return (
+                    <motion.div
+                      key={commentId || index}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.05 }}
+                      className="glass-card border-l-4 border-l-purple-500/50 rounded-xl p-5 bg-purple-500/5 hover:bg-purple-500/10 transition-all"
+                    >
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center">
+                            <span className="text-sm font-bold text-white">
+                              {authorInitial}
+                            </span>
+                          </div>
+                          <span className="text-sm font-bold text-white">
+                            {authorName}
+                          </span>
+                        </div>
+                        <span className="text-xs text-gray-500">
+                          {format(new Date(comment.createdAt), "MMM dd, yyyy HH:mm")}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-300 leading-relaxed pl-11">
+                        {comment.message}
+                      </p>
+                    </motion.div>
+                  );
+                })
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+
+        {/* Error Message */}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="glass-card border-2 border-red-500/40 rounded-2xl p-5 bg-red-500/10"
+            >
+              <div className="flex items-center gap-3">
+                <AlertCircle className="h-6 w-6 text-red-400 flex-shrink-0" />
+                <p className="text-sm text-red-300">{error}</p>
+                <button
+                  onClick={() => setError("")}
+                  className="ml-auto p-1 hover:bg-red-500/20 rounded-lg transition-colors"
+                >
+                  <X className="h-4 w-4 text-red-400" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

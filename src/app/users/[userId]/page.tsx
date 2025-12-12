@@ -1,0 +1,358 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter, useParams } from "next/navigation";
+import { motion } from "framer-motion";
+import { useAuthStore } from "@/store/authStore";
+import { useNotificationStore } from "@/store/notificationStore";
+import { UserStatistics, TimeRangeOption } from "@/types/statistics";
+import {
+  ArrowLeft,
+  User,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  TrendingUp,
+  MessageSquare,
+  Calendar,
+  Sparkles,
+  BarChart3,
+} from "lucide-react";
+import axios from "@/lib/axios";
+import { format } from "date-fns";
+
+export default function UserProfilePage() {
+  const { user: currentUser, isAuthenticated } = useAuthStore();
+  const { addNotification } = useNotificationStore();
+  const router = useRouter();
+  const params = useParams();
+  const userId = params?.userId as string;
+
+  const [statistics, setStatistics] = useState<UserStatistics | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [timeRange, setTimeRange] = useState<TimeRangeOption>("30d");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
+
+  const getDateRange = (range: TimeRangeOption) => {
+    const endDate = new Date();
+    const startDate = new Date();
+    
+    switch (range) {
+      case "7d":
+        startDate.setDate(endDate.getDate() - 7);
+        break;
+      case "30d":
+        startDate.setDate(endDate.getDate() - 30);
+        break;
+      case "90d":
+        startDate.setDate(endDate.getDate() - 90);
+        break;
+      case "custom":
+        if (customStartDate && customEndDate) {
+          return {
+            startDate: new Date(customStartDate),
+            endDate: new Date(customEndDate),
+          };
+        }
+        startDate.setDate(endDate.getDate() - 30);
+        break;
+    }
+    
+    return { startDate, endDate };
+  };
+
+  const fetchStatistics = async () => {
+    try {
+      setIsLoading(true);
+      setError("");
+
+      const { startDate, endDate } = getDateRange(timeRange);
+      const params = new URLSearchParams({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      });
+
+      const response = await axios.get(`/statistics/user/${userId}?${params.toString()}`);
+      setStatistics(response.data.data);
+    } catch (err: any) {
+      const errorMessage =
+        err.response?.data?.message || err.message || "Failed to load statistics";
+      setError(errorMessage);
+      addNotification({
+        type: "error",
+        title: "Failed to Load Statistics",
+        message: errorMessage,
+        duration: 5000,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      router.push("/login");
+      return;
+    }
+
+    if (userId) {
+      fetchStatistics();
+    }
+  }, [isAuthenticated, router, userId, timeRange, customStartDate, customEndDate]);
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  const stats = statistics;
+
+  return (
+    <div className="min-h-screen cosmic-gradient pb-12">
+      {/* Background decorations */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-purple-500/5 rounded-full blur-3xl animate-float" />
+        <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl animate-float" style={{ animationDelay: '1s' }} />
+      </div>
+
+      <div className="space-y-8 relative z-10">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="flex items-center gap-4"
+        >
+          <motion.button
+            whileHover={{ scale: 1.05, x: -5 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => router.back()}
+            className="p-2 glass-card rounded-xl border border-purple-500/30 hover:border-purple-500/50 transition-all"
+          >
+            <ArrowLeft className="h-5 w-5 text-white" />
+          </motion.button>
+          <div>
+            <h1 className="text-4xl sm:text-5xl font-bold text-gradient mb-2">
+              User Statistics
+            </h1>
+            <p className="text-lg text-gray-400">
+              Performance metrics and activity statistics
+            </p>
+          </div>
+        </motion.div>
+
+        {/* Time Range Filter */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-6"
+        >
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <label className="text-sm font-semibold text-gray-300">Time Range</label>
+            <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={timeRange}
+                onChange={(e) => setTimeRange(e.target.value as TimeRangeOption)}
+                className="px-4 py-2 glass-card rounded-lg text-white font-semibold border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+              >
+                <option value="7d" className="bg-gray-800">Last 7 days</option>
+                <option value="30d" className="bg-gray-800">Last 30 days</option>
+                <option value="90d" className="bg-gray-800">Last 90 days</option>
+                <option value="custom" className="bg-gray-800">Custom Range</option>
+              </select>
+              {timeRange === "custom" && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="px-4 py-2 glass-card rounded-lg text-white border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                  />
+                  <span className="text-gray-400">to</span>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="px-4 py-2 glass-card rounded-lg text-white border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Loading State */}
+        {isLoading && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex items-center justify-center py-20"
+          >
+            <div className="relative">
+              <div className="animate-spin rounded-full h-16 w-16 border-4 border-purple-500 border-t-transparent glow-purple"></div>
+              <Sparkles className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 h-8 w-8 text-purple-400 animate-pulse" />
+            </div>
+          </motion.div>
+        )}
+
+        {/* Error State */}
+        {error && !isLoading && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="glass-card border-2 border-red-500/40 rounded-2xl p-5 bg-red-500/10"
+          >
+            <p className="text-sm text-red-400">{error}</p>
+          </motion.div>
+        )}
+
+        {/* Statistics */}
+        {!isLoading && !error && stats && (
+          <>
+            {/* User Info Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+              className="glass-card rounded-2xl border border-purple-500/20 p-6"
+            >
+              <div className="flex items-center gap-4">
+                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center glow-purple">
+                  <span className="text-2xl font-bold text-white">
+                    {stats.userName.charAt(0).toUpperCase()}
+                  </span>
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold text-white">{stats.userName}</h2>
+                  <p className="text-gray-400">{stats.userEmail}</p>
+                  <span className="inline-block mt-2 px-3 py-1 text-xs font-semibold rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    {stats.userRole}
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Key Metrics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                {
+                  label: "Total Tasks",
+                  value: stats.totalTasks,
+                  icon: BarChart3,
+                  color: "from-blue-500 to-cyan-500",
+                  bgColor: "from-blue-500/10 to-cyan-500/10",
+                },
+                {
+                  label: "Completed",
+                  value: stats.completedTasks,
+                  icon: CheckCircle,
+                  color: "from-green-500 to-emerald-500",
+                  bgColor: "from-green-500/10 to-emerald-500/10",
+                },
+                {
+                  label: "Completion Rate",
+                  value: `${stats.completionRate.toFixed(1)}%`,
+                  icon: TrendingUp,
+                  color: "from-purple-500 to-pink-500",
+                  bgColor: "from-purple-500/10 to-pink-500/10",
+                },
+                {
+                  label: "Avg. Completion Time",
+                  value: `${stats.averageCompletionTime.toFixed(1)}h`,
+                  icon: Clock,
+                  color: "from-orange-500 to-red-500",
+                  bgColor: "from-orange-500/10 to-red-500/10",
+                },
+              ].map((metric, index) => {
+                const Icon = metric.icon;
+                return (
+                  <motion.div
+                    key={metric.label}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.3 + index * 0.1 }}
+                    className="glass-card rounded-2xl border border-purple-500/20 p-6 hover:border-purple-500/40 transition-all"
+                  >
+                    <div className="flex items-center justify-between mb-4">
+                      <div className={`p-3 rounded-xl bg-gradient-to-br ${metric.color} glow-purple`}>
+                        <Icon className="h-6 w-6 text-white" />
+                      </div>
+                    </div>
+                    <div className="text-3xl font-bold text-white mb-1">{metric.value}</div>
+                    <div className="text-sm text-gray-400">{metric.label}</div>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {/* Detailed Statistics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.7 }}
+                className="glass-card rounded-2xl border border-purple-500/20 p-6"
+              >
+                <h3 className="text-xl font-bold text-white mb-6">Task Status Breakdown</h3>
+                <div className="space-y-4">
+                  {[
+                    { label: "Pending", value: stats.pendingTasks, color: "bg-yellow-500" },
+                    { label: "In Progress", value: stats.inProgressTasks, color: "bg-blue-500" },
+                    { label: "Completed", value: stats.completedTasks, color: "bg-green-500" },
+                    { label: "Overdue", value: stats.overdueTasks, color: "bg-red-500" },
+                  ].map((status) => (
+                    <div key={status.label}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-gray-300">{status.label}</span>
+                        <span className="text-white font-semibold">{status.value}</span>
+                      </div>
+                      <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full ${status.color} transition-all duration-500`}
+                          style={{
+                            width: stats.totalTasks > 0 ? `${(status.value / stats.totalTasks) * 100}%` : "0%",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.8 }}
+                className="glass-card rounded-2xl border border-purple-500/20 p-6"
+              >
+                <h3 className="text-xl font-bold text-white mb-6">Activity Overview</h3>
+                <div className="space-y-4">
+                  {[
+                    { label: "Tasks Created", value: stats.tasksCreated, icon: BarChart3 },
+                    { label: "Tasks Assigned", value: stats.tasksAssigned, icon: CheckCircle },
+                    { label: "Total Comments", value: stats.totalComments, icon: MessageSquare },
+                    { label: "Active Days", value: stats.activeDays, icon: Calendar },
+                  ].map((activity) => {
+                    const Icon = activity.icon;
+                    return (
+                      <div key={activity.label} className="flex items-center justify-between p-3 rounded-lg bg-white/5">
+                        <div className="flex items-center gap-3">
+                          <Icon className="h-5 w-5 text-purple-400" />
+                          <span className="text-gray-300">{activity.label}</span>
+                        </div>
+                        <span className="text-white font-bold text-lg">{activity.value}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
