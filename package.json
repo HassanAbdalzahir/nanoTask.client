@@ -6,7 +6,12 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "docker:build": "docker-compose build frontend",
+    "docker:up": "docker-compose up -d frontend",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f frontend",
+    "docker:shell": "docker-compose exec frontend sh"
   },
   "dependencies": {
     "axios": "^1.10.0",
