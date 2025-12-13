@@ -23,6 +23,7 @@ interface NotificationState {
 }
 
 // Helper to normalize timestamps from localStorage (strings) to Date objects
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const normalizeNotifications = (notifications: any[]): Notification[] => {
   return notifications.map((n) => ({
     ...n,
@@ -119,6 +120,7 @@ export const useNotificationStore = create<NotificationState>()(
     {
       name: "nanotask-notifications",
       partialize: (state) => ({ notifications: state.notifications }),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       merge: (persistedState: any, currentState: NotificationState) => {
         // When loading from localStorage, normalize timestamps
         if (persistedState?.notifications) {

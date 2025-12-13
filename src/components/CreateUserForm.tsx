@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useForm } from "react-hook-form";
-import { User, Mail, Lock, Crown, Users, UserCheck } from "lucide-react";
-import { CreateUserRequest } from "@/types/user";
+import { User as UserIcon, Mail, Lock, Crown, Users, UserCheck } from "lucide-react";
+import { CreateUserRequest, User } from "@/types/user";
 import { useAuthStore } from "@/store/authStore";
+import { getUserId } from "@/utils/userHelpers";
 import axios from "@/lib/axios";
 
 interface CreateUserFormProps {
@@ -49,16 +50,19 @@ export default function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
       
       // Filter out managers without valid IDs and normalize the ID field
       managers = managers
-        .filter((m: any) => m.id || m._id)
-        .map((m: any) => ({
-          id: m.id || m._id,
-          _id: m._id || m.id,
-          name: m.name,
-          role: m.role,
-        }));
+        .filter((m: User) => getUserId(m) !== "")
+        .map((m: User) => {
+          const id = getUserId(m);
+          return {
+            id,
+            _id: id,
+            name: m.name,
+            role: m.role,
+          };
+        });
       
       // Ensure current user is included if not already present
-      const userId = (user as any)?.id || user?._id;
+      const userId = user ? getUserId(user) : undefined;
       if (
         user &&
         user.role !== "Employee" &&
@@ -185,7 +189,7 @@ export default function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
             Full Name
           </label>
           <div className="relative">
-            <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
+            <UserIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-gray-500" />
             <input
               {...register("name", { required: "Name is required" })}
               type="text"

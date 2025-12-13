@@ -15,7 +15,6 @@ import {
   AlertCircle,
   Sparkles,
   Shield,
-  Circle,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";

@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { motion } from "framer-motion";
 import { User, Calendar, FileText, Send } from "lucide-react";
 import { User as UserType } from "@/types/user";
+import { getUserId } from "@/utils/userHelpers";
 import { CreateTaskRequest } from "@/types/task";
 import axios from "@/lib/axios";
 import { useNotificationStore } from "@/store/notificationStore";
@@ -84,14 +85,14 @@ export default function AssignTaskForm({
           // If it's not a UUID, try to find the user and get their ID
           const selectedUser = subordinates.find(
             (u) => {
-              const userId = (u as any).id || u._id;
+              const userId = getUserId(u);
               const displayText = `${u.name} (${u.role})`;
               return userId === trimmedId || displayText === trimmedId;
             }
           );
           
           if (selectedUser) {
-            const userId = (selectedUser as any).id || selectedUser._id;
+            const userId = getUserId(selectedUser);
             if (userId && uuidRegex.test(userId)) {
               requestData.assignedTo = userId;
             } else {
@@ -241,7 +242,7 @@ export default function AssignTaskForm({
             >
               <option key="empty-assigned" value="" className="bg-gray-800">Select a subordinate</option>
               {subordinates.map((user) => {
-                const userId = (user as any).id || user._id;
+                const userId = getUserId(user);
                 if (!userId) {
                   console.warn("User missing ID:", user);
                   return null;

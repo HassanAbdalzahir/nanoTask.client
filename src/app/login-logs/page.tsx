@@ -100,6 +100,7 @@ export default function LoginLogsPage() {
     } finally {
       setIsLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, addNotification]);
 
   useEffect(() => {

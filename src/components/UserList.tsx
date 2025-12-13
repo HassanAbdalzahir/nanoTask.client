@@ -2,6 +2,7 @@
 
 import { User } from "@/types/user";
 import { UserWithStatus } from "@/types/loginLog";
+import { getUserId } from "@/utils/userHelpers";
 import { motion } from "framer-motion";
 import { Crown, Users, User as UserIcon, Circle, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
@@ -19,15 +20,14 @@ export default function UserList({ users }: UserListProps) {
   const handleUserClick = (userId: string) => {
     // Check if user can view statistics
     const user = users.find((u) => {
-      const uId = (u as any).id || u._id;
+      const uId = ("id" in u ? (u as { id: string }).id : undefined) || ("_id" in u ? (u as { _id: string })._id : undefined);
       return uId === userId;
     });
     
     if (!user) return;
 
-    const userRole = user.role;
     const targetUserId = userId;
-    const currentUserId = currentUser?.id || currentUser?._id;
+    const currentUserId = currentUser ? getUserId(currentUser) : undefined;
 
     // Employees can only see their own stats
     if (currentUser?.role === "Employee" && targetUserId !== currentUserId) {
@@ -36,7 +36,9 @@ export default function UserList({ users }: UserListProps) {
 
     // Managers can see themselves and their subordinates
     if (currentUser?.role === "Manager") {
-      if (targetUserId !== currentUserId && (user as any).managerId !== currentUserId) {
+      const managerId = ("managerId" in user ? (user as { managerId?: string | { id: string } }).managerId : undefined);
+      const managerIdValue = typeof managerId === "string" ? managerId : (managerId && typeof managerId === "object" && "id" in managerId ? managerId.id : undefined);
+      if (targetUserId !== currentUserId && managerIdValue !== currentUserId) {
         return;
       }
     }
@@ -180,18 +182,18 @@ export default function UserList({ users }: UserListProps) {
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                  {user.role !== "CEO" && user.managerId ? (
+                  {user.role !== "CEO" && ("managerId" in user && user.managerId) ? (
                     <div className="flex items-center gap-2">
                       <UserIcon className="h-4 w-4 text-purple-400" />
                       <span
                         className="truncate max-w-32"
                         title={
-                          typeof user.managerId === "object"
+                          ("managerId" in user && user.managerId && typeof user.managerId === "object")
                             ? user.managerId.name
                             : "Manager"
                         }
                       >
-                        {typeof user.managerId === "object"
+                        {("managerId" in user && user.managerId && typeof user.managerId === "object")
                           ? user.managerId.name
                           : "Manager"}
                       </span>
@@ -230,7 +232,7 @@ export default function UserList({ users }: UserListProps) {
                   )}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">
-                  {new Date(user.createdAt).toLocaleDateString()}
+                  {("createdAt" in user && user.createdAt) ? new Date(user.createdAt).toLocaleDateString() : "N/A"}
                 </td>
               </motion.tr>
               );
@@ -302,10 +304,10 @@ export default function UserList({ users }: UserListProps) {
                       <div className="flex items-center gap-2">
                         <UserIcon className="h-3 w-3 text-purple-400" />
                         <span>
-                          {user.role !== "CEO" && user.managerId
-                            ? typeof user.managerId === "object"
+                          {user.role !== "CEO" && ("managerId" in user && user.managerId)
+                            ? (typeof user.managerId === "object"
                               ? user.managerId.name
-                              : "Manager"
+                              : "Manager")
                             : "No manager"}
                         </span>
                       </div>
@@ -317,7 +319,7 @@ export default function UserList({ users }: UserListProps) {
                       </div>
                     )}
                     <div className="text-xs text-gray-500">
-                      Joined {new Date(user.createdAt).toLocaleDateString()}
+                      Joined {("createdAt" in user && user.createdAt) ? new Date(user.createdAt).toLocaleDateString() : "N/A"}
                     </div>
                   </div>
                 </div>

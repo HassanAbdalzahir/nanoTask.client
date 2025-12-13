@@ -8,10 +8,8 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { UserStatistics, TimeRangeOption } from "@/types/statistics";
 import {
   ArrowLeft,
-  User,
   Clock,
   CheckCircle,
-  AlertCircle,
   TrendingUp,
   MessageSquare,
   Calendar,
@@ -19,10 +17,9 @@ import {
   BarChart3,
 } from "lucide-react";
 import axios from "@/lib/axios";
-import { format } from "date-fns";
 
 export default function UserProfilePage() {
-  const { user: currentUser, isAuthenticated } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const { addNotification } = useNotificationStore();
   const router = useRouter();
   const params = useParams();
@@ -76,9 +73,11 @@ export default function UserProfilePage() {
 
       const response = await axios.get(`/statistics/user/${userId}?${params.toString()}`);
       setStatistics(response.data.data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage =
-        err.response?.data?.message || err.message || "Failed to load statistics";
+        (err && typeof err === "object" && "response" in err && err.response && typeof err.response === "object" && "data" in err.response && err.response.data && typeof err.response.data === "object" && "message" in err.response.data ? String(err.response.data.message) : undefined) ||
+        (err instanceof Error ? err.message : undefined) ||
+        "Failed to load statistics";
       setError(errorMessage);
       addNotification({
         type: "error",
@@ -100,6 +99,7 @@ export default function UserProfilePage() {
     if (userId) {
       fetchStatistics();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, router, userId, timeRange, customStartDate, customEndDate]);
 
   if (!isAuthenticated) {

@@ -96,11 +96,14 @@ export default function DashboardPage() {
 
         const allTasks = [...assignedTasks];
         const assignedTaskIds = new Set(
-          assignedTasks.map((task: Task) => (task as any).id || task._id)
+          assignedTasks.map((task: Task) => {
+            const id = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
+            return id || "";
+          })
         );
 
         createdTasks.forEach((task: Task) => {
-          const taskId = (task as any).id || task._id;
+          const taskId = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
           if (!assignedTaskIds.has(taskId)) {
             allTasks.push(task);
           }
@@ -149,7 +152,10 @@ export default function DashboardPage() {
       } catch (announcementsErr: unknown) {
         // Log error for debugging
         console.error("Failed to fetch announcements:", announcementsErr);
-        console.error("Announcements error response:", announcementsErr?.response?.data);
+        if (announcementsErr && typeof announcementsErr === "object" && "response" in announcementsErr) {
+          const errResponse = announcementsErr.response as { data?: unknown };
+          console.error("Announcements error response:", errResponse?.data);
+        }
         setAnnouncements([]);
       }
 
@@ -244,11 +250,14 @@ export default function DashboardPage() {
 
         const allTasks = [...assignedTasks];
         const assignedTaskIds = new Set(
-          assignedTasks.map((task: Task) => (task as any).id || task._id)
+          assignedTasks.map((task: Task) => {
+            const id = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
+            return id || "";
+          })
         );
 
         createdTasks.forEach((task: Task) => {
-          const taskId = (task as any).id || task._id;
+          const taskId = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
           if (!assignedTaskIds.has(taskId)) {
             allTasks.push(task);
           }
@@ -633,7 +642,7 @@ export default function DashboardPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <select
                         value={statisticsTimeRange}
-                        onChange={(e) => setStatisticsTimeRange(e.target.value as any)}
+                        onChange={(e) => setStatisticsTimeRange(e.target.value as "7d" | "30d" | "90d" | "custom")}
                         className="px-4 py-2 glass-card rounded-lg text-white font-semibold border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                       >
                         <option value="7d" className="bg-gray-800">Last 7 days</option>

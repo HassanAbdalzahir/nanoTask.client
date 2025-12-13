@@ -5,11 +5,8 @@ import { motion } from "framer-motion";
 import {
   BarChart3,
   TrendingUp,
-  Users,
   CheckCircle,
   Clock,
-  AlertCircle,
-  Calendar,
   Sparkles,
 } from "lucide-react";
 import axios from "@/lib/axios";
@@ -83,8 +80,11 @@ export default function DashboardStatisticsComponent({
 
         const response = await axios.get(`/statistics/dashboard?${params.toString()}`);
         setStatistics(response.data.data);
-      } catch (err: any) {
-        const errorMessage = err.response?.data?.message || err.message || "Failed to load statistics";
+      } catch (err: unknown) {
+        const errorMessage = 
+          (err && typeof err === "object" && "response" in err && err.response && typeof err.response === "object" && "data" in err.response && err.response.data && typeof err.response.data === "object" && "message" in err.response.data ? String(err.response.data.message) : undefined) ||
+          (err instanceof Error ? err.message : undefined) ||
+          "Failed to load statistics";
         setError(errorMessage);
         console.error("Failed to fetch statistics:", err);
       } finally {

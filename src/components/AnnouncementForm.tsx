@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { X, Save, Megaphone, CheckSquare, Square } from "lucide-react";
 import axios from "@/lib/axios";
@@ -29,13 +29,15 @@ export default function AnnouncementForm({
   
   // Filter out the current user (CEO) from available viewers
   const availableUsers = users.filter((user) => {
-    const userId = (user as any).id || user._id;
-    const currentUserId = currentUser?.id || currentUser?._id;
+    const userId = ("id" in user ? (user as { id: string }).id : undefined) || ("_id" in user ? (user as { _id: string })._id : undefined);
+    const currentUserId = currentUser ? (("id" in currentUser ? (currentUser as { id: string }).id : undefined) || ("_id" in currentUser ? (currentUser as { _id: string })._id : undefined)) : undefined;
     return userId !== currentUserId;
   });
 
   // Get all available user IDs
-  const availableUserIds = availableUsers.map((user) => (user as any).id || user._id);
+  const availableUserIds = availableUsers.map((user) => {
+    return ("id" in user ? (user as { id: string }).id : undefined) || ("_id" in user ? (user as { _id: string })._id : undefined) || "";
+  }).filter((id) => id !== "");
 
   // Initialize selected viewers: if editing, use existing; if new, select creator by default
   const [selectedViewerIds, setSelectedViewerIds] = useState<string[]>(() => {
@@ -93,9 +95,10 @@ export default function AnnouncementForm({
       }
 
       onSuccess();
-    } catch (error: any) {
+    } catch (error: unknown) {
       const errorMessage =
-        error.response?.data?.message || "Failed to save announcement";
+        (error && typeof error === "object" && "response" in error && error.response && typeof error.response === "object" && "data" in error.response && error.response.data && typeof error.response.data === "object" && "message" in error.response.data ? String(error.response.data.message) : undefined) ||
+        "Failed to save announcement";
       addNotification({
         type: "error",
         title: "Error",
@@ -122,9 +125,6 @@ export default function AnnouncementForm({
   const handleClearSelected = () => {
     setSelectedViewerIds([]);
   };
-
-  const allSelected = availableUserIds.length > 0 && selectedViewerIds.length === availableUserIds.length;
-  const someSelected = selectedViewerIds.length > 0 && selectedViewerIds.length < availableUserIds.length;
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -208,7 +208,7 @@ export default function AnnouncementForm({
               ) : (
                 <div className="space-y-2">
                   {availableUsers.map((user) => {
-                    const userId = (user as any).id || user._id;
+                    const userId = ("id" in user ? (user as { id: string }).id : undefined) || ("_id" in user ? (user as { _id: string })._id : undefined) || "";
                     const isSelected = selectedViewerIds.includes(userId);
                     return (
                       <label

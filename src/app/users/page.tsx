@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
-import { useNotificationStore } from "@/store/notificationStore";
 import { User } from "@/types/user";
 import { Search, Users as UsersIcon, Building, Sparkles, Crown } from "lucide-react";
 import axios from "@/lib/axios";
@@ -14,7 +13,6 @@ import { UserWithStatus } from "@/types/loginLog";
 
 export default function UsersPage() {
   const { isAuthenticated, workspace, user } = useAuthStore();
-  const { addNotification } = useNotificationStore();
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [usersWithStatus, setUsersWithStatus] = useState<UserWithStatus[]>([]);
@@ -33,7 +31,7 @@ export default function UsersPage() {
       return;
     }
 
-    let filtered = usersToFilter as any[];
+    let filtered: UserWithStatus[] = usersToFilter as UserWithStatus[];
 
     if (searchTerm) {
       filtered = filtered.filter(
@@ -67,6 +65,7 @@ export default function UsersPage() {
     }
 
     fetchUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, router]);
 
   const silentUpdateUsers = useCallback(async () => {

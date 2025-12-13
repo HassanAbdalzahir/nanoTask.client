@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { Task } from "@/types/task";
+import { getTaskId, SocketTaskEvent } from "@/utils/taskHelpers";
 import { Plus, Filter, Search, RefreshCw, Sparkles, ClipboardList } from "lucide-react";
 import axios from "@/lib/axios";
 import TaskCard from "@/components/TaskCard";
@@ -28,7 +29,7 @@ export default function TasksPage() {
 
   const fetchTasks = useCallback(async () => {
     // Don't fetch if no filter is selected
-    if (!filter || filter === "") {
+    if (!filter || filter.length === 0) {
       setTasks([]);
       setIsLoading(false);
       return;
@@ -77,7 +78,7 @@ export default function TasksPage() {
 
   const silentUpdateTasks = useCallback(async () => {
     // Don't update if no filter is selected
-    if (!filter || filter === "") {
+    if (!filter || filter.length === 0) {
       return;
     }
 
@@ -124,11 +125,11 @@ export default function TasksPage() {
           silentUpdateTasks();
         });
 
-        socket.on("task:updated", (data: any) => {
+        socket.on("task:updated", (data: SocketTaskEvent) => {
           // Update task in list if it exists
           setTasks((prevTasks) => {
             const taskIndex = prevTasks.findIndex(
-              (t) => ((t as any).id || t._id) === data.data.taskId
+              (t) => getTaskId(t) === data.data.taskId
             );
             if (taskIndex !== -1) {
               // Fetch updated task data
@@ -138,17 +139,17 @@ export default function TasksPage() {
           });
         });
 
-        socket.on("task:status_changed", (data: any) => {
+        socket.on("task:status_changed", (data: SocketTaskEvent) => {
           // Update task status in real-time
           setTasks((prevTasks) => {
             const taskIndex = prevTasks.findIndex(
-              (t) => ((t as any).id || t._id) === data.data.taskId
+              (t) => getTaskId(t) === data.data.taskId
             );
-            if (taskIndex !== -1) {
+            if (taskIndex !== -1 && data.data.status) {
               const updatedTasks = [...prevTasks];
               updatedTasks[taskIndex] = {
                 ...updatedTasks[taskIndex],
-                status: data.data.status.toLowerCase(),
+                status: data.data.status.toLowerCase() as "pending" | "in_progress" | "completed",
               };
               return updatedTasks;
             }
@@ -156,11 +157,11 @@ export default function TasksPage() {
           });
         });
 
-        socket.on("task:comment_added", (data: any) => {
+        socket.on("task:comment_added", (data: SocketTaskEvent) => {
           // Update task in list to reflect new comment
           setTasks((prevTasks) => {
             const taskIndex = prevTasks.findIndex(
-              (t) => ((t as any).id || t._id) === data.data.taskId
+              (t) => getTaskId(t) === data.data.taskId
             );
             if (taskIndex !== -1) {
               // Fetch updated task data with new comment
@@ -401,7 +402,7 @@ export default function TasksPage() {
           </div>
           <div className="glass-card rounded-xl px-6 py-3 border border-purple-500/20">
             <span className="text-gray-300">
-              Filter: <span className="text-purple-400 font-semibold">{getFilterLabel(filter)}</span> •{" "}
+              Filter: <span className="text-purple-400 font-semibold">{filter ? getFilterLabel(filter) : "None"}</span> •{" "}
               <span className="text-purple-400 font-semibold">{getStatusLabel(statusFilter)}</span>
             </span>
           </div>
@@ -487,7 +488,7 @@ export default function TasksPage() {
               >
                 {filteredTasks.map((task, index) => (
                   <motion.div
-                    key={(task as any).id || task._id || `task-${index}`}
+                    key={getTaskId(task) || `task-${index}`}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.05 }}

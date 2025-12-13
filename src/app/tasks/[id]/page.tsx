@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { Task } from "@/types/task";
+import { getTaskId, SocketTaskEvent } from "@/utils/taskHelpers";
+import { getCommentId } from "@/utils/commentHelpers";
+import { getUserId } from "@/utils/userHelpers";
 import {
   ArrowLeft,
   Calendar,
@@ -87,7 +90,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         const socket = initializeSocket(token);
 
         // Listen for status changes
-        socket.on("task:status_changed", (data: any) => {
+        socket.on("task:status_changed", (data: SocketTaskEvent) => {
           const currentTaskId = taskId;
           if (data.data.taskId === currentTaskId && data.data.task) {
             setTask(data.data.task);
@@ -101,7 +104,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         });
 
         // Listen for comment additions
-        socket.on("task:comment_added", (data: any) => {
+        socket.on("task:comment_added", (data: SocketTaskEvent) => {
           const currentTaskId = taskId;
           if (data.data.taskId === currentTaskId && data.data.task) {
             setTask(data.data.task);
@@ -111,7 +114,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         });
 
         // Listen for general task updates
-        socket.on("task:updated", (data: any) => {
+        socket.on("task:updated", (data: SocketTaskEvent) => {
           const currentTaskId = taskId;
           if (data.data.taskId === currentTaskId && data.data.task) {
             setTask(data.data.task);
@@ -135,7 +138,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
 
     try {
       setIsUpdatingStatus(true);
-      const currentTaskId = (task as any).id || task._id;
+      const currentTaskId = getTaskId(task);
       const response = await axios.put(`/tasks/${currentTaskId}/status`, { status });
       setTask(response.data.data.task);
 
@@ -169,7 +172,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
 
     try {
       setIsAddingComment(true);
-      const currentTaskId = (task as any).id || task._id;
+      const currentTaskId = getTaskId(task);
       const response = await axios.post(`/tasks/${currentTaskId}/comments`, {
         message: newComment.trim(),
       });
@@ -298,8 +301,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
   }
 
   const isOverdue = task.deadline && new Date(task.deadline) < new Date();
-  const assignedToId = (task.assignedTo as any)?.id || task.assignedTo?._id;
-  const userId = (user as any)?.id || user?._id;
+  const assignedToId = ("id" in task.assignedTo ? task.assignedTo.id : undefined) || ("_id" in task.assignedTo ? task.assignedTo._id : undefined);
+  const userId = user ? getUserId(user) : undefined;
   const canUpdateStatus = assignedToId === userId || user?.role === "CEO";
   const canAddComments = true; // All authenticated users can comment
 
@@ -561,7 +564,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 </motion.div>
               ) : (
                 task.comments.map((comment, index) => {
-                  const commentId = (comment as any).id || comment._id;
+                  const commentId = getCommentId(comment);
                   // Backend returns 'user' relation, but we support both 'user' and 'createdBy' for compatibility
                   const commentAuthor = comment.user || comment.createdBy;
                   const authorName = commentAuthor?.name || "Unknown";

@@ -1,6 +1,7 @@
 "use client";
 
 import { Task } from "@/types/task";
+import { getTaskId } from "@/utils/taskHelpers";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Calendar, User, Clock, CheckCircle, AlertCircle } from "lucide-react";
@@ -75,7 +76,7 @@ export default function TaskCard({ task }: TaskCardProps) {
   };
 
   // Get task ID - handle both PostgreSQL (id) and MongoDB (_id) formats
-  const taskId = (task as any).id || task._id || "";
+  const taskId = getTaskId(task);
 
   return (
     <Link href={`/tasks/${taskId}`}>
