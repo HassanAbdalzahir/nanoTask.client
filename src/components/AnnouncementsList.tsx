@@ -4,6 +4,7 @@ import { Announcement } from "@/types/announcement";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Megaphone, User, Calendar } from "lucide-react";
+import AnnouncementAttachments from "./AnnouncementAttachments";
 
 interface AnnouncementsListProps {
   announcements: Announcement[];
@@ -55,6 +56,8 @@ export default function AnnouncementsList({
           <div className="text-gray-300 whitespace-pre-wrap mb-4 leading-relaxed">
             {announcement.content}
           </div>
+
+          <AnnouncementAttachments attachments={announcement.attachments} />
 
           <div className="flex items-center justify-between pt-4 border-t border-purple-500/20">
             <div className="flex items-center gap-2 text-sm text-gray-400">

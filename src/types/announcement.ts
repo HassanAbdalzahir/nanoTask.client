@@ -13,6 +13,7 @@ export interface Announcement {
     email: string;
   };
   viewers?: AnnouncementViewer[];
+  attachments?: AnnouncementAttachment[];
 }
 
 export interface AnnouncementViewer {
@@ -28,4 +29,13 @@ export interface AnnouncementViewer {
     email: string;
   };
 }
+
+export interface AnnouncementAttachment {
+  id: string;
+  filename: string;
+  mime: string;
+  url: string;
+  createdAt: string;
+}
+
 
