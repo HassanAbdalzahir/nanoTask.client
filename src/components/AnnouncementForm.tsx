@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { X, Save, Megaphone, CheckSquare, Square } from "lucide-react";
+import { Paperclip, Trash } from "lucide-react";
 import axios from "@/lib/axios";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useAuthStore } from "@/store/authStore";
@@ -51,6 +52,31 @@ export default function AnnouncementForm({
   const [published, setPublished] = useState(announcement?.published ?? true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [attachments, setAttachments] = useState<File[]>([]);
+
+  const MAX_FILES = 5;
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+  const handleFiles = (files: FileList | null) => {
+    if (!files) return;
+    const arr = Array.from(files);
+    const combined = [...attachments, ...arr];
+    if (combined.length > MAX_FILES) {
+      addNotification({ type: "error", title: "Attachments", message: `Maximum ${MAX_FILES} files allowed`, duration: 3000 });
+      return;
+    }
+    const tooLarge = arr.find((f) => f.size > MAX_FILE_SIZE);
+    if (tooLarge) {
+      addNotification({ type: "error", title: "Attachments", message: `File ${tooLarge.name} is too large (max 10MB)`, duration: 3000 });
+      return;
+    }
+    setAttachments(combined);
+  };
+
+  const removeAttachmentAt = (idx: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -67,32 +93,44 @@ export default function AnnouncementForm({
     try {
       setIsSubmitting(true);
 
-      const data = {
-        title: title.trim(),
-        content: content.trim(),
-        viewerIds: selectedViewerIds,
-        published,
-      };
+      if (attachments.length > 0) {
+        const form = new FormData();
+        form.append("title", title.trim());
+        form.append("content", content.trim());
+        form.append("published", String(published));
+        selectedViewerIds.forEach((id) => form.append("viewerIds", id));
+        attachments.forEach((file) => form.append("attachments", file));
 
-      if (announcement) {
-        // Update existing announcement
-        await axios.put(`/announcements/${announcement.id}`, data);
-        addNotification({
-          type: "success",
-          title: "Announcement Updated",
-          message: "Announcement has been updated successfully",
-          duration: 3000,
-        });
+        if (announcement) {
+          await axios.put(`/announcements/${announcement.id}`, form, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+        } else {
+          await axios.post(`/announcements`, form, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+        }
       } else {
-        // Create new announcement
-        await axios.post("/announcements", data);
-        addNotification({
-          type: "success",
-          title: "Announcement Created",
-          message: "Announcement has been created and emails sent to selected viewers",
-          duration: 3000,
-        });
+        const data = {
+          title: title.trim(),
+          content: content.trim(),
+          viewerIds: selectedViewerIds,
+          published,
+        };
+
+        if (announcement) {
+          await axios.put(`/announcements/${announcement.id}`, data);
+        } else {
+          await axios.post("/announcements", data);
+        }
       }
+
+      addNotification({
+        type: "success",
+        title: announcement ? "Announcement Updated" : "Announcement Created",
+        message: announcement ? "Announcement has been updated successfully" : "Announcement has been created and emails sent to selected viewers",
+        duration: 3000,
+      });
 
       onSuccess();
     } catch (error: unknown) {
@@ -110,6 +148,7 @@ export default function AnnouncementForm({
     }
   };
 
+
   const toggleViewer = (userId: string) => {
     setSelectedViewerIds((prev) =>
       prev.includes(userId)
@@ -126,14 +165,14 @@ export default function AnnouncementForm({
     setSelectedViewerIds([]);
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="glass-card rounded-2xl border border-purple-500/30 p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto"
-      >
-        <div className="flex items-center justify-between mb-6">
+    return (
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="glass-card rounded-2xl border border-purple-500/30 p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+        >
+          <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold text-white flex items-center gap-2">
             <Megaphone className="h-6 w-6 text-purple-400" />
             {announcement ? "Edit Announcement" : "Create Announcement"}
@@ -175,6 +214,49 @@ export default function AnnouncementForm({
               placeholder="Enter announcement content"
               required
             />
+          </div>
+
+          {/* Attachments */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-300 mb-2">
+              Attachments (optional)
+            </label>
+            <div className="flex items-center gap-3">
+              <label className="inline-flex items-center gap-2 bg-white/5 px-3 py-2 rounded-lg cursor-pointer">
+                <Paperclip className="h-4 w-4" />
+                <span className="text-sm text-gray-300">Add files</span>
+                <input
+                  type="file"
+                  multiple
+                  onChange={(e) => handleFiles(e.target.files)}
+                  className="hidden"
+                />
+              </label>
+              <div className="text-xs text-gray-400">Max {MAX_FILES} files, 10MB each</div>
+            </div>
+
+            {attachments.length > 0 && (
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {attachments.map((file, idx) => {
+                  const isImage = file.type.startsWith("image/");
+                  const url = URL.createObjectURL(file);
+                  return (
+                    <div key={idx} className="relative rounded-md overflow-hidden bg-white/5">
+                      {isImage ? (
+                        <img src={url} className="w-full h-32 object-cover" alt={file.name} />
+                      ) : (
+                        <div className="flex items-center justify-center h-32 p-2 text-sm text-gray-300">
+                          {file.name}
+                        </div>
+                      )}
+                      <button type="button" onClick={() => removeAttachmentAt(idx)} className="absolute top-1 right-1 p-1 bg-black/40 rounded-full">
+                        <Trash className="h-4 w-4 text-white" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Viewers Selection */}
