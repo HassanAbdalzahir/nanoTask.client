@@ -18,6 +18,7 @@ import {
   Monitor,
 } from "lucide-react";
 import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
 import { useNotificationStore } from "@/store/notificationStore";
 import { format } from "date-fns";
 
@@ -86,10 +87,8 @@ export default function LoginLogsPage() {
         ...paginationData,
       });
     } catch (err: unknown) {
-      const errorMessage =
-        (err && typeof err === "object" && "response" in err && err.response && typeof err.response === "object" && "data" in err.response && err.response.data && typeof err.response.data === "object" && "message" in err.response.data ? String(err.response.data.message) : undefined) ||
-        (err instanceof Error ? err.message : undefined) ||
-        "Failed to load login logs";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to load login logs";
       setError(errorMessage);
       addNotification({
         type: "error",

@@ -17,6 +17,7 @@ import {
   BarChart3,
 } from "lucide-react";
 import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
 
 export default function UserProfilePage() {
   const { isAuthenticated } = useAuthStore();
@@ -74,10 +75,8 @@ export default function UserProfilePage() {
       const response = await axios.get(`/statistics/user/${userId}?${params.toString()}`);
       setStatistics(response.data.data);
     } catch (err: unknown) {
-      const errorMessage =
-        (err && typeof err === "object" && "response" in err && err.response && typeof err.response === "object" && "data" in err.response && err.response.data && typeof err.response.data === "object" && "message" in err.response.data ? String(err.response.data.message) : undefined) ||
-        (err instanceof Error ? err.message : undefined) ||
-        "Failed to load statistics";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to load statistics";
       setError(errorMessage);
       addNotification({
         type: "error",

@@ -20,6 +20,7 @@ export default function LoginPage() {
 
   const {
     register,
+    setError: setFieldError,
     handleSubmit,
     formState: { errors },
   } = useForm<LoginRequest>();
@@ -50,8 +51,35 @@ export default function LoginPage() {
 
       router.push("/dashboard");
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : "Login failed";
-      setError(errorMessage);
+      const { message, fieldErrors } = (await import("@/utils/apiError")).parseApiError(err);
+
+      // Set any field level errors on the form
+      if (fieldErrors) {
+        Object.entries(fieldErrors).forEach(([field, msg]) => {
+          try {
+            setFieldError(field as keyof LoginRequest, { type: "server", message: msg });
+          } catch {
+            // ignore invalid field name
+          }
+        });
+      }
+
+      setError(message || "Login failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendVerification = async () => {
+    try {
+      setIsLoading(true);
+      setError("");
+      const email = (document.getElementById("email") as HTMLInputElement).value;
+      await axios.post("/auth/send-verification", { email });
+      setError("Verification code sent. Check your email.");
+    } catch (err: unknown) {
+      const { message } = (await import("@/utils/apiError")).parseApiError(err);
+      setError(message || "Failed to send verification code");
     } finally {
       setIsLoading(false);
     }
@@ -176,6 +204,17 @@ export default function LoginPage() {
                   <span className="text-lg">⚠</span>
                   <span>{error}</span>
                 </p>
+                {error && error.toLowerCase().includes("email not verified") && (
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={resendVerification}
+                      className="text-sm font-semibold text-purple-300 hover:text-purple-200"
+                    >
+                      Resend Code
+                    </button>
+                  </div>
+                )}
               </motion.div>
             )}
 

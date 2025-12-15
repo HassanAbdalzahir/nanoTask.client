@@ -7,6 +7,7 @@ import { useAuthStore } from "@/store/authStore";
 import { User } from "@/types/user";
 import { ArrowLeft, Plus, Sparkles, AlertTriangle } from "lucide-react";
 import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
 import AssignTaskForm from "@/components/AssignTaskForm";
 import { useNotificationStore } from "@/store/notificationStore";
 
@@ -40,8 +41,8 @@ export default function CreateTaskPage() {
 
       setSubordinates(fetchedSubordinates);
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to load subordinates";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to load subordinates";
       setError(errorMessage);
       addNotification({
         type: "error",

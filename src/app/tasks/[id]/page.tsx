@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
 import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
 
@@ -53,8 +54,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
       const response = await axios.get(`/tasks/${taskId}`);
       setTask(response.data.data.task);
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to load task details";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to load task details";
       setError(errorMessage);
       addNotification({
         type: "error",
@@ -152,8 +153,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         duration: 4000,
       });
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to update task status";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to update task status";
       setError(errorMessage);
 
       addNotification({
@@ -187,8 +188,8 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         duration: 3000,
       });
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to add comment";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to add comment";
       setError(errorMessage);
 
       addNotification({

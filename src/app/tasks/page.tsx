@@ -8,6 +8,7 @@ import { Task } from "@/types/task";
 import { getTaskId, SocketTaskEvent } from "@/utils/taskHelpers";
 import { Plus, Filter, Search, RefreshCw, Sparkles, ClipboardList } from "lucide-react";
 import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
 import TaskCard from "@/components/TaskCard";
 import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
@@ -61,8 +62,8 @@ export default function TasksPage() {
         response.data.data?.tasks || response.data.tasks || response.data || [];
       setTasks(Array.isArray(tasksData) ? tasksData : []);
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to load tasks";
+      const { message } = parseApiError(err);
+      const errorMessage = message || "Failed to load tasks";
       setError(errorMessage);
       setTasks([]);
       addNotification({

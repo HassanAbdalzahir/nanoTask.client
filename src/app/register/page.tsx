@@ -20,6 +20,7 @@ export default function RegisterPage() {
 
   const {
     register,
+    setError: setFieldError,
     handleSubmit,
     formState: { errors },
   } = useForm<RegisterRequest>();
@@ -47,21 +48,31 @@ export default function RegisterPage() {
       const response = await axios.post("/auth/register", registrationData);
       const { user, accessToken, refreshToken, workspace } = response.data.data;
 
-      // Store tokens in localStorage for axios interceptor
-      localStorage.setItem("accessToken", accessToken);
-      localStorage.setItem("refreshToken", refreshToken);
-
-      // Update auth store
-      login(user, accessToken, refreshToken, workspace);
-
-      // Initialize socket connection
-      initializeSocket(accessToken);
-
-      router.push("/dashboard");
+      // If backend returns tokens (old behavior), log in; otherwise prompt verification
+      if (accessToken) {
+        localStorage.setItem("accessToken", accessToken);
+        localStorage.setItem("refreshToken", refreshToken);
+        login(user, accessToken, refreshToken, workspace);
+        initializeSocket(accessToken);
+        router.push("/dashboard");
+      } else {
+        // Redirect to verification page
+        router.push(`/verify-email?email=${encodeURIComponent(user.email)}`);
+      }
     } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Registration failed";
-      setError(errorMessage);
+      const { message, fieldErrors } = (await import("@/utils/apiError")).parseApiError(err);
+
+      if (fieldErrors) {
+        Object.entries(fieldErrors).forEach(([field, msg]) => {
+          try {
+            setFieldError(field as keyof RegisterRequest, { type: "server", message: msg });
+          } catch {
+            // ignore invalid field name
+          }
+        });
+      }
+
+      setError(message || "Registration failed");
     } finally {
       setIsLoading(false);
     }

@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { useSearchParams, useRouter } from "next/navigation";
+import axios from "@/lib/axios";
+import { parseApiError } from "@/utils/apiError";
+import { useAuthStore } from "@/store/authStore";
+import { initializeSocket } from "@/lib/socket";
+
+type FormValues = {
+  email: string;
+  code: string;
+};
+
+export default function VerifyEmailPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { register, handleSubmit, setValue } = useForm<FormValues>();
+
+  useEffect(() => {
+    const email = searchParams.get("email");
+    if (email) setValue("email", email);
+  }, [searchParams, setValue]);
+
+  const { login } = useAuthStore();
+
+  const onVerify = async (data: FormValues) => {
+    setIsLoading(true);
+    setError(null);
+    setMessage(null);
+
+    try {
+      const res = await axios.post("/auth/verify-email", data);
+      setMessage(res.data.message || "Email verified successfully");
+
+      const accessToken = res.data.data?.accessToken;
+      const refreshToken = res.data.data?.refreshToken;
+      const user = res.data.data?.user;
+
+      if (accessToken && user) {
+        // Persist tokens and update auth store
+        localStorage.setItem("accessToken", accessToken);
+        if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
+        login(user, accessToken, refreshToken || "", undefined);
+        initializeSocket(accessToken);
+        setTimeout(() => router.push("/dashboard"), 700);
+        return;
+      }
+
+      // Redirect to login if no tokens returned
+      setTimeout(() => router.push("/login"), 1200);
+    } catch (err: unknown) {
+      const { message: m } = parseApiError(err);
+      setError(m || "Verification failed");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onResend = async () => {
+    setIsLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const email = (document.getElementById("email") as HTMLInputElement).value;
+      const res = await axios.post("/auth/send-verification", { email });
+      setMessage(res.data.message || "Verification code sent");
+    } catch (err: unknown) {
+      const { message: m } = parseApiError(err);
+      setError(m || "Failed to send code");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8">
+        <div>
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-white">Verify your email</h2>
+          <p className="mt-2 text-center text-sm text-gray-400">Enter the code sent to your email</p>
+        </div>
+
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onVerify)}>
+          <input id="email" type="hidden" {...register("email", { required: true })} />
+
+          <div className="rounded-md shadow-sm -space-y-px">
+            <div>
+              <label htmlFor="code" className="sr-only">Code</label>
+              <input
+                {...register("code", { required: true })}
+                id="code"
+                name="code"
+                type="text"
+                autoComplete="one-time-code"
+                className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                placeholder="Verification code"
+              />
+            </div>
+          </div>
+
+          {message && <p className="text-sm text-green-400">{message}</p>}
+          {error && <p className="text-sm text-red-400">{error}</p>}
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onResend}
+              disabled={isLoading}
+              className="group relative w-1/2 flex justify-center py-2 px-4 mr-2 border border-transparent text-sm font-medium rounded-md text-white bg-gray-600 hover:bg-gray-500"
+            >
+              Resend Code
+            </button>
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="group relative w-1/2 flex justify-center py-2 px-4 ml-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-500"
+            >
+              Verify
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
