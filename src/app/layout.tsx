@@ -6,8 +6,13 @@ import ThemeProvider from "@/components/ThemeProvider";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "NanoTask - Hierarchical Task Manager",
+  title: { default: "nanoTask", template: "nanoTask - %s" },
   description: "A hierarchical task management system",
+  icons: {
+    icon: "/nanotask-icon.svg",
+    shortcut: "/nanotask-icon.svg",
+    apple: "/nanotask-icon.svg",
+  },
 };
 
 export default function RootLayout({

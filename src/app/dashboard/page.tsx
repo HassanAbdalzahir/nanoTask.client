@@ -147,7 +147,6 @@ export default function DashboardPage() {
         const announcementsData =
           announcementsResponse.data?.data || announcementsResponse.data || [];
         const fetchedAnnouncements = Array.isArray(announcementsData) ? announcementsData : [];
-        console.log("Fetched announcements:", fetchedAnnouncements); // Debug log
         setAnnouncements(fetchedAnnouncements);
       } catch (announcementsErr: unknown) {
         // Log error for debugging

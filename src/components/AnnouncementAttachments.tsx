@@ -11,6 +11,24 @@ function isImage(mime?: string) {
   return !!mime && mime.startsWith("image/");
 }
 
+const getApiBaseUrl = () => {
+  if (typeof window === "undefined") {
+    // Server-side, use environment variables
+    return process.env.NEXT_PUBLIC_API_BASE_URL?.replace("/api/v1", "") || "http://localhost:3100";
+  }
+  // Client-side, use the browser's location
+  const url = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3100/api/v1";
+  return url.replace("/api/v1", "");
+};
+
+const resolveAttachmentUrl = (url: string) => {
+  if (url.startsWith("http")) {
+    return url;
+  }
+  const baseUrl = getApiBaseUrl();
+  return `${baseUrl}${url.startsWith("/") ? "" : "/"}${url}`;
+};
+
 export default function AnnouncementAttachments({ attachments = [] }: Props) {
   if (!attachments || attachments.length === 0) return null;
 
@@ -23,7 +41,7 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
         <div className="mb-3">
           {images.length === 1 && (
             <img
-              src={images[0].url}
+              src={resolveAttachmentUrl(images[0].url)}
               alt={images[0].filename}
               className="w-full rounded-md object-cover max-h-[460px]"
             />
@@ -34,7 +52,7 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
               {images.map((img) => (
                 <img
                   key={img.id}
-                  src={img.url}
+                  src={resolveAttachmentUrl(img.url)}
                   alt={img.filename}
                   className="w-full h-48 object-cover rounded-md"
                 />
@@ -45,19 +63,19 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
           {images.length === 3 && (
             <div className="grid grid-cols-3 grid-rows-2 gap-2">
               <img
-                src={images[0].url}
+                src={resolveAttachmentUrl(images[0].url)}
                 key={images[0].id}
                 alt={images[0].filename}
                 className="col-span-2 row-span-2 w-full h-full object-cover rounded-md"
               />
               <img
-                src={images[1].url}
+                src={resolveAttachmentUrl(images[1].url)}
                 key={images[1].id}
                 alt={images[1].filename}
                 className="w-full h-24 object-cover rounded-md"
               />
               <img
-                src={images[2].url}
+                src={resolveAttachmentUrl(images[2].url)}
                 key={images[2].id}
                 alt={images[2].filename}
                 className="w-full h-24 object-cover rounded-md"
@@ -70,7 +88,7 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
               {images.slice(0, 3).map((img) => (
                 <img
                   key={img.id}
-                  src={img.url}
+                  src={resolveAttachmentUrl(img.url)}
                   alt={img.filename}
                   className="w-full h-48 object-cover rounded-md"
                 />
@@ -78,7 +96,7 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
 
               <div className="relative">
                 <img
-                  src={images[3].url}
+                  src={resolveAttachmentUrl(images[3].url)}
                   alt={images[3].filename}
                   className="w-full h-48 object-cover rounded-md"
                 />
@@ -98,7 +116,7 @@ export default function AnnouncementAttachments({ attachments = [] }: Props) {
           {others.map((f) => (
             <a
               key={f.id}
-              href={f.url}
+              href={resolveAttachmentUrl(f.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-sm text-gray-300 hover:underline"
