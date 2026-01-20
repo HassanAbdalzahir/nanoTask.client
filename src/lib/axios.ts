@@ -42,14 +42,11 @@ instance.interceptors.request.use(
   }
 );
 
-// Response interceptor to handle token refresh and CSRF token updates
+// Response interceptor to handle token refresh
 instance.interceptors.response.use(
   (response) => {
-    // Update CSRF token if server sends a new one in header
-    const newCsrfToken = response.headers["x-csrf-token"];
-    if (newCsrfToken && typeof document !== "undefined") {
-      document.cookie = `csrf-token=${newCsrfToken}; path=/; max-age=3600; SameSite=Strict`;
-    }
+    // Note: CSRF cookie is automatically set by backend via Set-Cookie header
+    // No need to manually set it here to avoid SameSite conflicts
     return response;
   },
   async (error) => {
