@@ -23,8 +23,18 @@ export default function VerifyEmailPage() {
   const { register, handleSubmit, setValue } = useForm<FormValues>();
 
   useEffect(() => {
-    const email = searchParams.get("email");
-    if (email) setValue("email", email);
+    // Try to get email from URL params first, then from sessionStorage (from login redirect)
+    const emailFromUrl = searchParams.get("email");
+    const emailFromSession = typeof window !== "undefined" ? sessionStorage.getItem("verifyEmail") : null;
+    const email = emailFromUrl || emailFromSession;
+    
+    if (email) {
+      setValue("email", email);
+      // Clear sessionStorage after using it
+      if (emailFromSession && typeof window !== "undefined") {
+        sessionStorage.removeItem("verifyEmail");
+      }
+    }
   }, [searchParams, setValue]);
 
   const { login } = useAuthStore();

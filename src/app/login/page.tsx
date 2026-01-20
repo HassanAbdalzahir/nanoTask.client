@@ -119,6 +119,26 @@ export default function LoginPage() {
     } catch (err: unknown) {
       const { message, fieldErrors } = (await import("@/utils/apiError")).parseApiError(err);
 
+      // Check if error is EMAIL_NOT_VERIFIED
+      const errorData = (err as any)?.response?.data;
+      if (errorData?.code === "EMAIL_NOT_VERIFIED") {
+        // Store email in sessionStorage for verify-email page
+        if (errorData.email) {
+          sessionStorage.setItem("verifyEmail", errorData.email);
+        }
+        
+        addNotification({
+          type: "info",
+          title: "Email Verification Required",
+          message: "A verification code has been sent to your email.",
+          duration: 5000,
+        });
+        
+        // Redirect to verify-email page
+        router.push("/verify-email");
+        return;
+      }
+
       // Set any field level errors on the form
       if (fieldErrors) {
         Object.entries(fieldErrors).forEach(([field, msg]) => {
