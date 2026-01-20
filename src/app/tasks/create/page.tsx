@@ -185,6 +185,7 @@ export default function CreateTaskPage() {
               >
                 <AssignTaskForm
                   subordinates={subordinates}
+                  currentUser={user}
                   onTaskCreated={handleTaskCreated}
                 />
               </motion.div>

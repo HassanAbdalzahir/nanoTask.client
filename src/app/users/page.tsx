@@ -10,6 +10,10 @@ import axios from "@/lib/axios";
 import UserList from "@/components/UserList";
 import { initializeSocket } from "@/lib/socket";
 import { UserWithStatus } from "@/types/loginLog";
+import { AttendanceRecord } from "@/types/attendance";
+
+type UserIdLike = { id?: string; _id?: string; name: string };
+const getId = (u: UserIdLike): string => (u.id && typeof u.id === "string" ? u.id : "") || (u._id && typeof u._id === "string" ? u._id : "") || "";
 
 export default function UsersPage() {
   const { isAuthenticated, workspace, user } = useAuthStore();
@@ -21,6 +25,23 @@ export default function UsersPage() {
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
+  const [activeTab, setActiveTab] = useState<"status" | "attendance">("status");
+
+  const canSeeAttendanceTab =
+    user?.role === "CEO" || user?.role === "Manager" || user?.canViewAllAttendance === true;
+
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [attendanceIsLoading, setAttendanceIsLoading] = useState(false);
+  const [attendanceError, setAttendanceError] = useState("");
+  const [attendanceFrom, setAttendanceFrom] = useState(() => {
+    const d = new Date();
+    return d.toISOString().slice(0, 10); // YYYY-MM-DD
+  });
+  const [attendanceTo, setAttendanceTo] = useState(() => {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+  });
+  const [attendanceUserId, setAttendanceUserId] = useState<string>("");
 
   const filterUsers = useCallback(() => {
     // Use usersWithStatus if available, otherwise fall back to users
@@ -135,6 +156,44 @@ export default function UsersPage() {
     }
   };
 
+  const fetchAttendance = useCallback(async () => {
+    if (!canSeeAttendanceTab) return;
+    try {
+      setAttendanceIsLoading(true);
+      setAttendanceError("");
+
+      const fromDate = attendanceFrom ? new Date(`${attendanceFrom}T00:00:00`) : undefined;
+      const toDate = attendanceTo ? new Date(`${attendanceTo}T23:59:59.999`) : undefined;
+
+      const params: Record<string, string> = {};
+      if (fromDate) params.from = fromDate.toISOString();
+      if (toDate) params.to = toDate.toISOString();
+      if (attendanceUserId) params.userId = attendanceUserId;
+      params.limit = "300";
+
+      const res = await axios.get("/attendance", { params });
+      const records =
+        res.data.data?.records ||
+        res.data.records ||
+        res.data.data ||
+        [];
+
+      setAttendanceRecords(Array.isArray(records) ? records : []);
+    } catch (err: unknown) {
+      const { message } = (await import("@/utils/apiError")).parseApiError(err);
+      setAttendanceError(message || "Failed to load attendance");
+      setAttendanceRecords([]);
+    } finally {
+      setAttendanceIsLoading(false);
+    }
+  }, [canSeeAttendanceTab, attendanceFrom, attendanceTo, attendanceUserId]);
+
+  useEffect(() => {
+    if (activeTab === "attendance") {
+      fetchAttendance();
+    }
+  }, [activeTab, fetchAttendance]);
+
   const getRoleCount = (role: string) => {
     if (!users || !Array.isArray(users)) {
       return 0;
@@ -220,6 +279,186 @@ export default function UsersPage() {
           </div>
         </motion.div>
 
+        {/* Tabs */}
+        {canSeeAttendanceTab && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="glass-card rounded-2xl border border-purple-500/20 overflow-hidden"
+          >
+            <div className="border-b border-purple-500/20 bg-white/5">
+              <nav className="flex space-x-1 px-6">
+                {[
+                  { id: "status", label: "Users Status" },
+                  { id: "attendance", label: `Attendance (${attendanceRecords.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                    className={`relative px-6 py-4 font-semibold text-sm transition-all ${
+                      activeTab === tab.id
+                        ? "text-purple-400"
+                        : "text-gray-400 hover:text-gray-300"
+                    }`}
+                  >
+                    {tab.label}
+                    {activeTab === tab.id && (
+                      <motion.div
+                        layoutId="usersActiveTab"
+                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-purple-500 to-blue-500"
+                      />
+                    )}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          </motion.div>
+        )}
+
+        {activeTab === "attendance" && canSeeAttendanceTab ? (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="space-y-6"
+          >
+            {/* Attendance Filters */}
+            <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
+              <div className="flex flex-col lg:flex-row gap-4 lg:items-end">
+                <div className="flex-1">
+                  <label className="block text-xs text-gray-400 mb-1">From</label>
+                  <input
+                    type="date"
+                    value={attendanceFrom}
+                    onChange={(e) => setAttendanceFrom(e.target.value)}
+                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs text-gray-400 mb-1">To</label>
+                  <input
+                    type="date"
+                    value={attendanceTo}
+                    onChange={(e) => setAttendanceTo(e.target.value)}
+                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs text-gray-400 mb-1">User</label>
+                  <select
+                    value={attendanceUserId}
+                    onChange={(e) => setAttendanceUserId(e.target.value)}
+                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                  >
+                    <option value="" className="bg-gray-800">All</option>
+                    {((usersWithStatus.length > 0 ? usersWithStatus : users) as UserIdLike[]).map((u) => {
+                      const id = getId(u);
+                      if (!id) return null;
+                      return (
+                        <option key={id} value={id} className="bg-gray-800">
+                          {u.name}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    onClick={fetchAttendance}
+                    className="px-5 py-3 bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl text-white font-semibold glow-purple hover:glow-blue transition-all"
+                  >
+                    Apply
+                  </button>
+                  <button
+                    onClick={() => {
+                      const d = new Date().toISOString().slice(0, 10);
+                      setAttendanceFrom(d);
+                      setAttendanceTo(d);
+                      setAttendanceUserId("");
+                    }}
+                    className="px-5 py-3 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Attendance Table */}
+            <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-white">Attendance Records</h2>
+                <div className="text-sm text-gray-400">
+                  {attendanceIsLoading ? "Loading..." : `${attendanceRecords.length} record(s)`}
+                </div>
+              </div>
+
+              {attendanceError && (
+                <div className="glass-card border-2 border-red-500/40 rounded-2xl p-5 bg-red-500/10 mb-4">
+                  <p className="text-sm text-red-300">{attendanceError}</p>
+                </div>
+              )}
+
+              {attendanceIsLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent" />
+                </div>
+              ) : attendanceRecords.length === 0 ? (
+                <div className="text-center py-12 text-gray-400">No attendance records found.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="text-xs text-gray-400 border-b border-purple-500/20">
+                        <th className="py-3 pr-4">User</th>
+                        <th className="py-3 pr-4">Role</th>
+                        <th className="py-3 pr-4">Time</th>
+                        <th className="py-3 pr-4">Location</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm text-gray-200">
+                      {attendanceRecords.map((r) => {
+                        const hasCoords = typeof r.latitude === "number" && typeof r.longitude === "number";
+                        const mapUrl = hasCoords ? `https://www.google.com/maps?q=${r.latitude},${r.longitude}` : "";
+                        return (
+                          <tr key={r.id} className="border-b border-purple-500/10">
+                            <td className="py-3 pr-4">
+                              <div className="font-semibold text-white">{r.user?.name || r.userId}</div>
+                              <div className="text-xs text-gray-400">{r.user?.email}</div>
+                            </td>
+                            <td className="py-3 pr-4">{r.user?.role}</td>
+                            <td className="py-3 pr-4">
+                              {r.checkedInAt ? new Date(r.checkedInAt).toLocaleString() : "-"}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {r.locationText ? (
+                                <div className="text-gray-300">{r.locationText}</div>
+                              ) : null}
+                              {hasCoords ? (
+                                <a
+                                  href={mapUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-purple-400 hover:text-purple-300 text-xs font-semibold"
+                                >
+                                  Open map →
+                                </a>
+                              ) : (
+                                <div className="text-xs text-gray-500">No coordinates</div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        ) : (
+          <>
         {/* Filters */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -313,6 +552,8 @@ export default function UsersPage() {
             </motion.div>
           )}
         </AnimatePresence>
+          </>
+        )}
       </div>
     </div>
   );

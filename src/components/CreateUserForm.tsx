@@ -106,6 +106,10 @@ export default function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
         email: data.email,
         password: data.password,
         role: data.role,
+        canCreateProjects: data.canCreateProjects || false,
+        canAssignTasks: data.canAssignTasks || false,
+        // Only CEO can grant view-all-attendance
+        canViewAllAttendance: user?.role === "CEO" ? data.canViewAllAttendance || false : false,
       };
 
       // Only add managerId if role is not CEO and managerId is a valid non-empty string
@@ -361,6 +365,60 @@ export default function CreateUserForm({ onUserCreated }: CreateUserFormProps) {
             )}
           </div>
         )}
+
+        {/* Permissions Section */}
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            Permissions
+          </label>
+          
+          <div className="flex items-center space-x-3">
+            <input
+              {...register("canCreateProjects")}
+              type="checkbox"
+              id="canCreateProjects"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded"
+            />
+            <label
+              htmlFor="canCreateProjects"
+              className="text-sm text-gray-700 dark:text-gray-300"
+            >
+              Can create projects
+            </label>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <input
+              {...register("canAssignTasks")}
+              type="checkbox"
+              id="canAssignTasks"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded"
+            />
+            <label
+              htmlFor="canAssignTasks"
+              className="text-sm text-gray-700 dark:text-gray-300"
+            >
+              Can assign tasks
+            </label>
+          </div>
+
+          {user?.role === "CEO" && (
+            <div className="flex items-center space-x-3">
+              <input
+                {...register("canViewAllAttendance")}
+                type="checkbox"
+                id="canViewAllAttendance"
+                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded"
+              />
+              <label
+                htmlFor="canViewAllAttendance"
+                className="text-sm text-gray-700 dark:text-gray-300"
+              >
+                Can view all attendance
+              </label>
+            </div>
+          )}
+        </div>
 
         {error && (
           <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-3">

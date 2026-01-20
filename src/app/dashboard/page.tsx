@@ -8,6 +8,7 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
 import { Task } from "@/types/task";
 import { User } from "@/types/user";
+import { Project } from "@/types/project";
 import {
   CheckCircle,
   Clock,
@@ -30,6 +31,7 @@ import AnnouncementsList from "@/components/AnnouncementsList";
 import AnnouncementForm from "@/components/AnnouncementForm";
 import DashboardStatistics from "@/components/DashboardStatistics";
 import { Announcement } from "@/types/announcement";
+import Link from "next/link";
 
 interface DashboardStats {
   totalTasks: number;
@@ -47,6 +49,7 @@ export default function DashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [subordinates, setSubordinates] = useState<User[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [stats, setStats] = useState<DashboardStats>({
     totalTasks: 0,
     pendingTasks: 0,
@@ -61,12 +64,19 @@ export default function DashboardPage() {
   const [showUserForm, setShowUserForm] = useState(false);
   const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | undefined>();
-  const [activeTab, setActiveTab] = useState<"overview" | "tasks" | "users" | "announcements" | "statistics">(
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "tasks" | "users" | "announcements" | "statistics" | "projects"
+  >(
     "overview"
   );
   const [statisticsTimeRange, setStatisticsTimeRange] = useState<"7d" | "30d" | "90d" | "custom">("30d");
   const [statisticsCustomStartDate, setStatisticsCustomStartDate] = useState("");
   const [statisticsCustomEndDate, setStatisticsCustomEndDate] = useState("");
+
+  const getTaskKey = (task: Task, index: number) => {
+    const id = task.id || task._id;
+    return id || `task-${index}`;
+  };
 
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -156,6 +166,19 @@ export default function DashboardPage() {
           console.error("Announcements error response:", errResponse?.data);
         }
         setAnnouncements([]);
+      }
+
+      // Fetch projects (server applies pyramid access rules)
+      try {
+        const projectsResponse = await axios.get("/projects");
+        const projectsData =
+          projectsResponse.data.data?.projects ||
+          projectsResponse.data.projects ||
+          projectsResponse.data ||
+          [];
+        setProjects(Array.isArray(projectsData) ? projectsData : []);
+      } catch {
+        setProjects([]);
       }
 
       setTasks(fetchedTasks);
@@ -570,7 +593,10 @@ export default function DashboardPage() {
                 { id: "statistics", label: "Statistics" },
                 { id: "announcements", label: `Announcements (${announcements.length})` },
                 { id: "tasks", label: `Tasks (${tasks.length})` },
-                ...(user?.role !== "Employee" ? [{ id: "users", label: `Users (${subordinates.length})` }] : []),
+                ...(user?.role !== "Employee"
+                  ? [{ id: "users", label: `Users (${subordinates.length})` }]
+                  : []),
+                { id: "projects", label: `Projects (${projects.length})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -676,6 +702,69 @@ export default function DashboardPage() {
                 </motion.div>
               )}
 
+              {activeTab === "projects" && (
+                <motion.div
+                  key="projects"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xl font-bold text-white">Projects</h3>
+                    <Link
+                      href="/projects"
+                      className="inline-flex items-center gap-2 px-4 py-2 glass-card rounded-lg text-white font-semibold text-sm border border-purple-500/30 hover:border-purple-500/50 transition-all"
+                    >
+                      View All →
+                    </Link>
+                  </div>
+
+                  {projects.length === 0 ? (
+                    <div className="text-center py-12">
+                      <ClipboardList className="h-16 w-16 text-gray-600 mx-auto mb-4 opacity-50" />
+                      <p className="text-gray-400">No projects found.</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {projects.map((p, index) => (
+                        <motion.div
+                          key={p.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.03 }}
+                        >
+                          <Link href={`/projects/${p.id}`}>
+                            <div className="glass-card rounded-2xl border border-purple-500/20 hover:border-purple-500/40 p-6 cursor-pointer transition-all group relative overflow-hidden h-full">
+                              <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                              <div className="relative z-10">
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                  <div className="min-w-0">
+                                    <div className="text-lg font-bold text-white truncate">{p.name}</div>
+                                    {p.description && (
+                                      <div className="text-sm text-gray-400 mt-1 line-clamp-2">{p.description}</div>
+                                    )}
+                                  </div>
+                                  {typeof p._count?.tasks === "number" && (
+                                    <div className="text-xs text-gray-300 bg-purple-500/15 border border-purple-500/25 px-2 py-1 rounded-lg">
+                                      {p._count.tasks} tasks
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-xs text-gray-500">
+                                  Click to view tasks & filters
+                                </div>
+                              </div>
+                            </div>
+                          </Link>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {activeTab === "overview" && (
                 <motion.div
                   key="overview"
@@ -697,10 +786,9 @@ export default function DashboardPage() {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {tasks.slice(0, 6).map((task, index) => {
-                          const taskId = ("id" in task ? task.id : undefined) || ("_id" in task ? task._id : undefined) || `task-${index}`;
                           return (
                           <motion.div
-                            key={taskId}
+                            key={getTaskKey(task, index)}
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
@@ -712,6 +800,56 @@ export default function DashboardPage() {
                       </div>
                     )}
                   </div>
+                  {projects.length > 0 && (
+                    <div className="mt-8">
+                      <div className="flex items-center justify-between mb-6">
+                        <h3 className="text-xl font-bold text-white">
+                          Recent Projects
+                        </h3>
+                        <Link
+                          href="/projects"
+                          className="text-sm text-purple-400 hover:text-purple-300 font-semibold transition-colors"
+                        >
+                          View All →
+                        </Link>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {projects.slice(0, 3).map((p, index) => (
+                          <motion.div
+                            key={p.id}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: index * 0.08 }}
+                          >
+                            <Link href={`/projects/${p.id}`}>
+                              <div className="glass-card rounded-2xl border border-purple-500/20 hover:border-purple-500/40 p-6 cursor-pointer transition-all group relative overflow-hidden h-full">
+                                <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                                <div className="relative z-10">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <div className="text-lg font-bold text-white truncate">
+                                        {p.name}
+                                      </div>
+                                      {p.description && (
+                                        <div className="text-sm text-gray-400 mt-1 line-clamp-2">
+                                          {p.description}
+                                        </div>
+                                      )}
+                                    </div>
+                                    {typeof p._count?.tasks === "number" && (
+                                      <div className="text-xs text-gray-300 bg-purple-500/15 border border-purple-500/25 px-2 py-1 rounded-lg">
+                                        {p._count.tasks} tasks
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </Link>
+                          </motion.div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {announcements.length > 0 && (
                     <div className="mt-8">
                       <h3 className="text-xl font-bold text-white mb-6">
@@ -753,7 +891,7 @@ export default function DashboardPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {tasks.map((task, index) => (
                         <motion.div
-                          key={task._id}
+                          key={getTaskKey(task, index)}
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: index * 0.05 }}
@@ -812,6 +950,7 @@ export default function DashboardPage() {
                 </div>
                 <AssignTaskForm
                   subordinates={subordinates}
+                  currentUser={user}
                   onTaskCreated={handleTaskCreated}
                 />
               </motion.div>

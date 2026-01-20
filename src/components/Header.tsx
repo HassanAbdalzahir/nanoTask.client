@@ -34,10 +34,22 @@ export default function Header() {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const { notifications, removeNotification, markAllAsRead, getUnreadCount } =
+  const { notifications, removeNotification, markAllAsRead, getUnreadCount, addNotification } =
     useNotificationStore();
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = getUnreadCount();
+  const [isCheckingAttendance, setIsCheckingAttendance] = useState(false);
+  const [checkedInToday, setCheckedInToday] = useState(false);
+
+  const todayKey = () => new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const last = localStorage.getItem("attendanceCheckedAt");
+    if (last === todayKey()) {
+      setCheckedInToday(true);
+    }
+  }, []);
 
   const handleLogout = () => {
     disconnectSocket();
@@ -53,6 +65,81 @@ export default function Header() {
 
   const handlePasswordChangeSuccess = () => {
     setShowPasswordForm(false);
+  };
+
+  const handleAttendanceCheckIn = async () => {
+    try {
+      setIsCheckingAttendance(true);
+      addNotification({
+        type: "info",
+        title: "Attendance",
+        message: "Checking in...",
+        duration: 3000,
+      });
+
+      let payload: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string } = {};
+
+      // Attempt geolocation first; fall back to no-location check-in
+      if ("geolocation" in navigator) {
+        try {
+          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 8000,
+              maximumAge: 0,
+            });
+          });
+          const { latitude, longitude, accuracy } = position.coords;
+          payload = { latitude, longitude, accuracy };
+        } catch {
+          addNotification({
+            type: "info",
+            title: "Attendance",
+            message: "Location not available; checking in without location.",
+            duration: 4000,
+          });
+          const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+          if (note && note.trim()) {
+            payload.locationText = note.trim();
+          }
+        }
+      } else {
+        addNotification({
+          type: "info",
+          title: "Attendance",
+          message: "Geolocation unsupported; checking in without location.",
+          duration: 4000,
+        });
+        const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+        if (note && note.trim()) {
+          payload.locationText = note.trim();
+        }
+      }
+
+      const res = await axios.post("/attendance/check-in", payload);
+      const alreadyCheckedInToday = Boolean(res.data?.data?.alreadyCheckedInToday);
+      addNotification({
+        type: alreadyCheckedInToday ? "info" : "success",
+        title: "Attendance",
+        message: alreadyCheckedInToday ? "Already checked in today." : "Checked in successfully.",
+        duration: 4000,
+      });
+      if (!alreadyCheckedInToday && typeof window !== "undefined") {
+        localStorage.setItem("attendanceCheckedAt", todayKey());
+      }
+      setCheckedInToday(true);
+    } catch (err: unknown) {
+      const { message } = (await import("@/utils/apiError")).parseApiError(err);
+      addNotification({
+        type: "error",
+        title: "Attendance",
+        message: message || "Failed to check in attendance.",
+        duration: 5000,
+      });
+    } finally {
+      setIsCheckingAttendance(false);
+      setShowUserMenu(false);
+    }
   };
 
   const closeMobileMenu = () => {
@@ -106,6 +193,9 @@ export default function Header() {
     }
     if (href === "/tasks") {
       return pathname === "/tasks" || pathname.startsWith("/tasks/");
+    }
+    if (href === "/projects") {
+      return pathname === "/projects";
     }
     if (href === "/users") {
       return pathname === "/users";
@@ -177,6 +267,9 @@ export default function Header() {
               </Link>
               <Link href="/tasks" className={getLinkStyles("/tasks")}>
                 Tasks
+              </Link>
+              <Link href="/projects" className={getLinkStyles("/projects")}>
+                Projects
               </Link>
               {user.role !== "Employee" && (
                 <Link
@@ -355,6 +448,21 @@ export default function Header() {
                       </Link>
                       <div className="border-t border-purple-500/20 my-1" />
                       <button
+                        onClick={handleAttendanceCheckIn}
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        disabled={isCheckingAttendance}
+                      >
+                        <CheckCircle className="h-4 w-4" />
+                        <span>
+                          {isCheckingAttendance
+                            ? "Checking in..."
+                            : checkedInToday
+                            ? "Checked in today"
+                            : "Check in attendance"}
+                        </span>
+                      </button>
+                      <div className="border-t border-purple-500/20 my-1" />
+                      <button
                         onClick={handlePasswordChange}
                         className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
                       >
@@ -425,6 +533,13 @@ export default function Header() {
                     className={getMobileLinkStyles("/tasks")}
                   >
                     Tasks
+                  </Link>
+                  <Link
+                    href="/projects"
+                    onClick={closeMobileMenu}
+                    className={getMobileLinkStyles("/projects")}
+                  >
+                    Projects
                   </Link>
                   {user.role !== "Employee" && (
                     <Link

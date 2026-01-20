@@ -83,3 +83,4 @@ fetch('http://localhost:3100/api/v1/auth/profile', {
 
 *The fix is now in place. Restart your frontend dev server if needed.*
 
+

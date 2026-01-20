@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Mail, Lock, LogIn, Sparkles } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { useNotificationStore } from "@/store/notificationStore";
 import { LoginRequest } from "@/types/user";
 import { initializeSocket } from "@/lib/socket";
 import axios from "@/lib/axios";
@@ -16,6 +17,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const { login, isAuthenticated } = useAuthStore();
+  const { addNotification } = useNotificationStore();
   const router = useRouter();
 
   const {
@@ -48,6 +50,70 @@ export default function LoginPage() {
 
       // Initialize socket connection
       initializeSocket(accessToken);
+
+      // Attendance prompt (non-blocking) once per day
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const alreadyChecked = typeof window !== "undefined" && localStorage.getItem("attendanceCheckedAt") === today;
+        if (!alreadyChecked) {
+          const wantsCheckIn = typeof window !== "undefined" && window.confirm("Do you want to check in attendance now?");
+          if (wantsCheckIn) {
+            let payload: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string } = {};
+
+            if ("geolocation" in navigator) {
+              try {
+                const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+                  navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 8000,
+                    maximumAge: 0,
+                  });
+                });
+                const { latitude, longitude, accuracy } = position.coords;
+                payload = { latitude, longitude, accuracy };
+              } catch {
+                const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+                if (note && note.trim()) payload.locationText = note.trim();
+                addNotification({
+                  type: "info",
+                  title: "Attendance",
+                  message: "Location not available; checking in without location.",
+                  duration: 4000,
+                });
+              }
+            } else {
+              const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+              if (note && note.trim()) payload.locationText = note.trim();
+              addNotification({
+                type: "info",
+                title: "Attendance",
+                message: "Geolocation unsupported; checking in without location.",
+                duration: 4000,
+              });
+            }
+
+            const res = await axios.post("/attendance/check-in", payload);
+            const alreadyCheckedInToday = Boolean(res.data?.data?.alreadyCheckedInToday);
+            addNotification({
+              type: alreadyCheckedInToday ? "info" : "success",
+              title: "Attendance",
+              message: alreadyCheckedInToday ? "Already checked in today." : "Checked in successfully.",
+              duration: 4000,
+            });
+            if (!alreadyCheckedInToday && typeof window !== "undefined") {
+              localStorage.setItem("attendanceCheckedAt", today);
+            }
+          }
+        }
+      } catch (attErr: unknown) {
+        const { message } = (await import("@/utils/apiError")).parseApiError(attErr);
+        addNotification({
+          type: "error",
+          title: "Attendance",
+          message: message || "Failed to check in attendance.",
+          duration: 5000,
+        });
+      }
 
       router.push("/dashboard");
     } catch (err: unknown) {

@@ -10,6 +10,7 @@ export interface Workspace {
 
 export interface User {
   _id: string;
+  id?: string;
   name: string;
   email: string;
   role: "CEO" | "Manager" | "Employee";
@@ -22,6 +23,9 @@ export interface User {
         role: string;
       };
   workspaceId: string;
+  canCreateProjects?: boolean;
+  canAssignTasks?: boolean;
+  canViewAllAttendance?: boolean;
   requiresPasswordChange: boolean;
   createdAt: string;
   updatedAt: string;
@@ -57,6 +61,9 @@ export interface CreateUserRequest {
   password: string;
   role: "CEO" | "Manager" | "Employee";
   managerId?: string;
+  canCreateProjects?: boolean;
+  canAssignTasks?: boolean;
+  canViewAllAttendance?: boolean;
 }
 
 export interface ChangePasswordRequest {

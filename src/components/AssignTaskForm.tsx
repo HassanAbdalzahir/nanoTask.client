@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { motion } from "framer-motion";
 import { User, Calendar, FileText, Send } from "lucide-react";
@@ -9,19 +9,24 @@ import { getUserId } from "@/utils/userHelpers";
 import { CreateTaskRequest } from "@/types/task";
 import axios from "@/lib/axios";
 import { useNotificationStore } from "@/store/notificationStore";
+import { Project } from "@/types/project";
 
 interface AssignTaskFormProps {
   subordinates: UserType[];
   onTaskCreated: () => void;
+  currentUser?: UserType | null;
 }
 
 export default function AssignTaskForm({
   subordinates,
   onTaskCreated,
+  currentUser,
 }: AssignTaskFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const { addNotification } = useNotificationStore();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [attachments, setAttachments] = useState<File[]>([]);
 
   const {
     register,
@@ -29,6 +34,21 @@ export default function AssignTaskForm({
     reset,
     formState: { errors },
   } = useForm<CreateTaskRequest>();
+
+  const fetchProjects = useCallback(async () => {
+    try {
+      const response = await axios.get("/projects");
+      const projectsData =
+        response.data.data?.projects || response.data.projects || response.data || [];
+      setProjects(Array.isArray(projectsData) ? projectsData : []);
+    } catch {
+      setProjects([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchProjects();
+  }, [fetchProjects]);
 
   const onSubmit = async (data: CreateTaskRequest) => {
     setIsLoading(true);
@@ -104,12 +124,24 @@ export default function AssignTaskForm({
         }
       }
 
-      const response = await axios.post("/tasks", requestData);
+      // Always send multipart/form-data (supports attachments + projectId)
+      const form = new FormData();
+      form.append("title", requestData.title);
+      form.append("description", requestData.description);
+      form.append("assignedTo", requestData.assignedTo);
+      if (requestData.deadline) form.append("deadline", requestData.deadline);
+      if (requestData.projectId) form.append("projectId", requestData.projectId);
+      attachments.forEach((file) => form.append("attachments", file));
+
+      const response = await axios.post("/tasks", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       const taskData =
         response.data.task || response.data.data?.task || response.data;
       const task = taskData;
 
       reset();
+      setAttachments([]);
       onTaskCreated();
 
       addNotification({
@@ -240,7 +272,13 @@ export default function AssignTaskForm({
               id="assignedTo"
               className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
             >
-              <option key="empty-assigned" value="" className="bg-gray-800">Select a subordinate</option>
+              <option key="empty-assigned" value="" className="bg-gray-800">Select a user</option>
+              {/* Add self-assignment option if no subordinates or if user has canAssignTasks permission */}
+              {currentUser && (subordinates.length === 0 || currentUser.canAssignTasks) && (
+                <option key="self" value={getUserId(currentUser) || ""} className="bg-gray-800">
+                  {currentUser.name} (Myself)
+                </option>
+              )}
               {subordinates.map((user) => {
                 const userId = getUserId(user);
                 if (!userId) {
@@ -283,6 +321,46 @@ export default function AssignTaskForm({
               className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
             />
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <label
+            htmlFor="projectId"
+            className="block text-sm font-semibold text-gray-300"
+          >
+            Project <span className="text-gray-500 font-normal">(Optional)</span>
+          </label>
+          <select
+            {...register("projectId")}
+            id="projectId"
+            className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
+          >
+            <option value="" className="bg-gray-800">
+              Global (no project)
+            </option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id} className="bg-gray-800">
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-gray-300">
+            Attachments <span className="text-gray-500 font-normal">(Optional)</span>
+          </label>
+          <input
+            type="file"
+            multiple
+            onChange={(e) => setAttachments(Array.from(e.target.files || []))}
+            className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
+          />
+          {attachments.length > 0 && (
+            <div className="text-xs text-gray-400">
+              {attachments.length} file(s) selected
+            </div>
+          )}
         </div>
 
         {error && (

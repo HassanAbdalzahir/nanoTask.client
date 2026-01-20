@@ -20,12 +20,14 @@ import {
   AlertCircle,
   Sparkles,
   X,
+  FileText,
 } from "lucide-react";
 import { format } from "date-fns";
 import axios from "@/lib/axios";
 import { parseApiError } from "@/utils/apiError";
 import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
+import TaskAttachments from "@/components/TaskAttachments";
 
 interface TaskDetailPageProps {
   params: Promise<{
@@ -41,6 +43,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [newComment, setNewComment] = useState("");
+  const [commentAttachments, setCommentAttachments] = useState<File[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isAddingComment, setIsAddingComment] = useState(false);
   const [taskId, setTaskId] = useState<string>("");
@@ -174,11 +177,16 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
     try {
       setIsAddingComment(true);
       const currentTaskId = getTaskId(task);
-      const response = await axios.post(`/tasks/${currentTaskId}/comments`, {
-        message: newComment.trim(),
+      const form = new FormData();
+      form.append("message", newComment.trim());
+      commentAttachments.forEach((f) => form.append("attachments", f));
+
+      const response = await axios.post(`/tasks/${currentTaskId}/comments`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
       setTask(response.data.data.task);
       setNewComment("");
+      setCommentAttachments([]);
 
       // Show success notification
       addNotification({
@@ -440,6 +448,18 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                   </p>
                 </div>
               </div>
+
+              <div className="flex items-center gap-3 text-gray-300">
+                <div className="p-2 rounded-lg bg-purple-500/20 border border-purple-500/30">
+                  <FileText className="h-5 w-5 text-purple-400" />
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Project</p>
+                  <p className="font-semibold text-white">
+                    {task.project?.name || "Global"}
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Status Update Section */}
@@ -498,6 +518,19 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           </div>
         </motion.div>
 
+        {/* Task Attachments */}
+        {task.attachments && task.attachments.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="glass-card rounded-2xl border border-purple-500/20 p-8"
+          >
+            <h3 className="text-xl font-bold text-white mb-2">Attachments</h3>
+            <TaskAttachments attachments={task.attachments} />
+          </motion.div>
+        )}
+
         {/* Comments Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -517,7 +550,21 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           {/* Add Comment */}
           {canAddComments && (
             <div className="mb-8">
-              <div className="flex gap-3">
+              <div className="flex flex-col gap-3">
+                <input
+                  type="file"
+                  multiple
+                  onChange={(e) => setCommentAttachments(Array.from(e.target.files || []))}
+                  className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15"
+                  disabled={isAddingComment}
+                />
+                {commentAttachments.length > 0 && (
+                  <div className="text-xs text-gray-400">
+                    {commentAttachments.length} file(s) selected
+                  </div>
+                )}
+
+                <div className="flex gap-3">
                 <div className="flex-1 relative">
                   <input
                     type="text"
@@ -545,6 +592,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                     </>
                   )}
                 </motion.button>
+                </div>
               </div>
             </div>
           )}
@@ -597,6 +645,11 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                       <p className="text-sm text-gray-300 leading-relaxed pl-11">
                         {comment.message}
                       </p>
+                      {comment.attachments && comment.attachments.length > 0 && (
+                        <div className="pl-11 mt-3">
+                          <TaskAttachments attachments={comment.attachments} />
+                        </div>
+                      )}
                     </motion.div>
                   );
                 })

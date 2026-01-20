@@ -3,7 +3,17 @@ export interface Task {
   id?: string; // PostgreSQL format
   title: string;
   description: string;
-  status: "pending" | "in_progress" | "completed";
+  // backend may return uppercase (PENDING/IN_PROGRESS/COMPLETED) or lowercase depending on normalization
+  status:
+    | "pending"
+    | "in_progress"
+    | "completed"
+    | "cancelled"
+    | "PENDING"
+    | "IN_PROGRESS"
+    | "COMPLETED"
+    | "CANCELLED"
+    | string;
   assignedTo: {
     _id?: string;
     id?: string;
@@ -19,8 +29,30 @@ export interface Task {
   workspaceId: string;
   deadline?: string;
   comments: Comment[];
+  attachments?: TaskFileAttachment[];
+  project?: {
+    id: string;
+    name: string;
+    description?: string | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface FileRecord {
+  id: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  path: string; // S3 URL (usually absolute)
+  createdAt?: string;
+}
+
+export interface TaskFileAttachment {
+  id: string;
+  fileId: string;
+  file: FileRecord;
 }
 
 export interface Comment {
@@ -39,6 +71,7 @@ export interface Comment {
     name: string;
     email?: string;
   };
+  attachments?: TaskFileAttachment[];
 }
 
 export interface CreateTaskRequest {
@@ -46,6 +79,7 @@ export interface CreateTaskRequest {
   description: string;
   assignedTo: string;
   deadline?: string;
+  projectId?: string;
 }
 
 export interface UpdateTaskStatusRequest {
