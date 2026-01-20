@@ -120,7 +120,9 @@ export default function LoginPage() {
       const { message, fieldErrors } = (await import("@/utils/apiError")).parseApiError(err);
 
       // Check if error is EMAIL_NOT_VERIFIED
-      const errorData = (err as any)?.response?.data;
+      const isAxiosError = err && typeof err === 'object' && 'response' in err;
+      const errorData = isAxiosError ? (err as { response?: { data?: { code?: string; email?: string } } }).response?.data : undefined;
+      
       if (errorData?.code === "EMAIL_NOT_VERIFIED") {
         // Store email in sessionStorage for verify-email page
         if (errorData.email) {
