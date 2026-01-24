@@ -13,8 +13,21 @@ export async function proxyToBackend(
     contentType?: string;
   }
 ): Promise<NextResponse> {
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
+  // Use server-side environment variable (not NEXT_PUBLIC_)
+  // In Docker, use the service name; in local dev, use localhost
+  // BACKEND_URL is set in docker-compose.yml for server-side API routes
+  const backendUrl = 
+    process.env.BACKEND_URL || // Server-side env var (for Docker/server)
+    process.env.NEXT_PUBLIC_BACKEND_URL || // Fallback to client-side
+    (typeof process !== 'undefined' && process.env.NODE_ENV === 'production' 
+      ? 'http://backend:3100' // Docker service name (fallback)
+      : 'http://localhost:3100'); // Local development (correct port)
   const url = `${backendUrl}${endpoint}`;
+  
+  // Log for debugging in development
+  if (process.env.NODE_ENV === 'development') {
+    console.log(`[apiProxy] Proxying ${req.method} ${endpoint} to ${url}`);
+  }
   
   try {
     // Collect all necessary headers

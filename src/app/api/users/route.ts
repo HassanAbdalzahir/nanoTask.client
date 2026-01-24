@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
-  const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:4000";
+  // Use server-side environment variable (for Docker) or fallback
+  const backendUrl = 
+    process.env.BACKEND_URL || 
+    process.env.NEXT_PUBLIC_BACKEND_URL || 
+    (process.env.NODE_ENV === 'production' ? 'https://nanotask-api.naroxima.com' : 'http://localhost:3100');
   try {
     const res = await fetch(`${backendUrl}/api/v1/users`, {
       headers: {

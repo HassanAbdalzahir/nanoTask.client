@@ -69,11 +69,20 @@ export default function FormCreatePage() {
         formData.append("attachments", file);
       });
       // Add workspaceId and createdById from authenticated user
-      const userId = user?._id;
+      // User ID can be _id (frontend) or id (backend) - try both
+      const userId = user?._id || user?.id;
       const workspaceId = user?.workspaceId;
-      if (!userId || !workspaceId) {
-        throw new Error("User ID or workspace ID is missing");
+      
+      if (!userId) {
+        console.error("User ID missing:", { user, has_id: !!user?._id, has_id_field: !!user?.id });
+        throw new Error("User ID is missing. Please log out and log back in.");
       }
+      
+      if (!workspaceId) {
+        console.error("Workspace ID missing:", { user, workspaceId: user?.workspaceId });
+        throw new Error("Workspace ID is missing. Please log out and log back in.");
+      }
+      
       formData.append("workspaceId", workspaceId);
       formData.append("createdById", userId);
       

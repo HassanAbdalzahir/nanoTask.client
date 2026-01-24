@@ -88,6 +88,37 @@ function VerifyEmailForm() {
     }
   };
 
+  const onSkip = async () => {
+    setIsLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const email = (document.getElementById("email") as HTMLInputElement).value;
+      const res = await axios.post("/auth/skip-verification", { email });
+      setMessage(res.data.message || "Verification skipped for 15 days");
+
+      const accessToken = res.data.data?.accessToken;
+      const refreshToken = res.data.data?.refreshToken;
+      const user = res.data.data?.user;
+
+      if (accessToken && user) {
+        localStorage.setItem("accessToken", accessToken);
+        if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
+        login(user, accessToken, refreshToken || "", undefined);
+        initializeSocket(accessToken);
+        setTimeout(() => router.push("/dashboard"), 700);
+        return;
+      }
+
+      setTimeout(() => router.push("/login"), 1200);
+    } catch (err: unknown) {
+      const { message: m } = parseApiError(err);
+      setError(m || "Failed to skip verification");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full space-y-8">
@@ -117,22 +148,35 @@ function VerifyEmailForm() {
           {message && <p className="text-sm text-green-400">{message}</p>}
           {error && <p className="text-sm text-red-400">{error}</p>}
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col space-y-3">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={onResend}
+                disabled={isLoading}
+                className="group relative w-1/2 flex justify-center py-2 px-4 mr-2 border border-transparent text-sm font-medium rounded-md text-white bg-gray-600 hover:bg-gray-500 disabled:opacity-50"
+              >
+                Resend Code
+              </button>
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="group relative w-1/2 flex justify-center py-2 px-4 ml-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50"
+              >
+                Verify
+              </button>
+            </div>
             <button
               type="button"
-              onClick={onResend}
+              onClick={onSkip}
               disabled={isLoading}
-              className="group relative w-1/2 flex justify-center py-2 px-4 mr-2 border border-transparent text-sm font-medium rounded-md text-white bg-gray-600 hover:bg-gray-500"
+              className="w-full flex justify-center py-2 px-4 border border-yellow-600 text-sm font-medium rounded-md text-yellow-400 bg-yellow-900/20 hover:bg-yellow-900/40 disabled:opacity-50"
             >
-              Resend Code
+              Skip Verification (15 days)
             </button>
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="group relative w-1/2 flex justify-center py-2 px-4 ml-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-500"
-            >
-              Verify
-            </button>
+            <p className="text-xs text-center text-gray-400">
+              You can skip email verification for 15 days. After that, you'll need to verify your email.
+            </p>
           </div>
         </form>
       </div>
