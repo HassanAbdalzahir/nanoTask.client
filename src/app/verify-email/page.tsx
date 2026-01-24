@@ -175,7 +175,7 @@ function VerifyEmailForm() {
               Skip Verification (15 days)
             </button>
             <p className="text-xs text-center text-gray-400">
-              You can skip email verification for 15 days. After that, you'll need to verify your email.
+              You can skip email verification for 15 days. After that, you&apos;ll need to verify your email.
             </p>
           </div>
         </form>
