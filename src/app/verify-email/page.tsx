@@ -20,7 +20,7 @@ function VerifyEmailForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { register, handleSubmit, setValue } = useForm<FormValues>();
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>();
 
   useEffect(() => {
     // Try to get email from URL params first, then from sessionStorage (from login redirect)
@@ -43,6 +43,21 @@ function VerifyEmailForm() {
     setIsLoading(true);
     setError(null);
     setMessage(null);
+
+    // Ensure email is set if it's missing
+    if (!data.email) {
+      const emailFromUrl = searchParams.get("email");
+      const emailFromSession = typeof window !== "undefined" ? sessionStorage.getItem("verifyEmail") : null;
+      data.email = emailFromUrl || emailFromSession || "";
+    }
+
+    if (!data.email || !data.code) {
+      setError("Email and verification code are required");
+      setIsLoading(false);
+      return;
+    }
+
+    console.log("Submitting verification:", { email: data.email, codeLength: data.code.length });
 
     try {
       const res = await axios.post("/auth/verify-email", data);
@@ -127,14 +142,25 @@ function VerifyEmailForm() {
           <p className="mt-2 text-center text-sm text-gray-400">Enter the code sent to your email</p>
         </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onVerify)}>
-          <input id="email" type="hidden" {...register("email", { required: true })} />
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onVerify, (errors) => {
+          console.error("Form validation errors:", errors);
+          if (errors.email) {
+            setError("Email is required. Please refresh the page or enter your email.");
+          }
+          if (errors.code) {
+            setError("Verification code is required.");
+          }
+        })}>
+          <input id="email" type="hidden" {...register("email", { required: "Email is required" })} />
 
           <div className="rounded-md shadow-sm -space-y-px">
             <div>
               <label htmlFor="code" className="sr-only">Code</label>
               <input
-                {...register("code", { required: true })}
+                {...register("code", { 
+                  required: "Verification code is required",
+                  minLength: { value: 4, message: "Code must be at least 4 characters" }
+                })}
                 id="code"
                 name="code"
                 type="text"
@@ -142,6 +168,7 @@ function VerifyEmailForm() {
                 className="appearance-none rounded-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
                 placeholder="Verification code"
               />
+              {errors.code && <p className="text-xs text-red-400 mt-1">{errors.code.message}</p>}
             </div>
           </div>
 
