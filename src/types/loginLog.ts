@@ -21,6 +21,20 @@ export interface OnlineUser {
   email: string;
   role: string;
   lastSeen?: string;
+  managerId?:
+    | string
+    | {
+        _id: string;
+        name: string;
+        email: string;
+        role: string;
+      };
+  manager?: {
+    _id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
 }
 
 export interface UserWithStatus extends OnlineUser {

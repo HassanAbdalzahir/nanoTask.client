@@ -9,7 +9,7 @@ export const initializeSocket = (token: string): Socket => {
   }
 
   const socketServer =
-    process.env.NEXT_PUBLIC_SOCKET_SERVER || "http://localhost:3100";
+    process.env.NEXT_PUBLIC_SOCKET_SERVER || "http://localhost:4000";
   const socketPath = process.env.NEXT_PUBLIC_SOCKET_PATH || "/socket.io";
 
   socket = io(socketServer, {
@@ -89,6 +89,19 @@ export const initializeSocket = (token: string): Socket => {
       title: "New Comment",
       message: `New comment on task "${data.data.title}"`,
       duration: 4000,
+    });
+  });
+
+  // Form received notification
+  socket.on("form:received", (data) => {
+    console.log("📝 Form received notification:", data);
+    const { addNotification } = useNotificationStore.getState();
+    addNotification({
+      type: "info",
+      title: "New Form",
+      message: data.message || `New form: ${data.data.title}`,
+      duration: 8000,
+      isPersistent: data.isPersistent || true,
     });
   });
 

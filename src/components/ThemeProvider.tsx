@@ -50,7 +50,7 @@ export default function ThemeProvider({ children }: ThemeProviderProps) {
       root.classList.remove("dark");
       setDarkMode(false);
     }
-  }, [mounted]); // Only depend on mounted, not isDarkMode
+  }, [mounted, isDarkMode, setDarkMode]); // Only depend on mounted, not isDarkMode
 
   // Apply theme when isDarkMode changes - only after mount
   useEffect(() => {

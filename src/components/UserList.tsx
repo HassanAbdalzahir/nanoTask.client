@@ -182,20 +182,14 @@ export default function UserList({ users }: UserListProps) {
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                  {user.role !== "CEO" && ("managerId" in user && user.managerId) ? (
+                  {user.role !== "CEO" && ((user.manager && user.manager.name) || (user.managerId && typeof user.managerId === "object" && user.managerId.name)) ? (
                     <div className="flex items-center gap-2">
                       <UserIcon className="h-4 w-4 text-purple-400" />
                       <span
                         className="truncate max-w-32"
-                        title={
-                          ("managerId" in user && user.managerId && typeof user.managerId === "object")
-                            ? user.managerId.name
-                            : "Manager"
-                        }
+                        title={user.manager?.name || (typeof user.managerId === "object" ? user.managerId?.name : undefined)}
                       >
-                        {("managerId" in user && user.managerId && typeof user.managerId === "object")
-                          ? user.managerId.name
-                          : "Manager"}
+                        {user.manager?.name || (typeof user.managerId === "object" ? user.managerId?.name : undefined)}
                       </span>
                     </div>
                   ) : (

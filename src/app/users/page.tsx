@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import UsersTabs from "./UsersTabs";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
@@ -254,6 +255,8 @@ export default function UsersPage() {
       </div>
 
       <div className="space-y-8 relative z-10">
+        {/* Users Tabs Navigation */}
+        <UsersTabs />
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}

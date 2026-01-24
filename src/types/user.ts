@@ -22,6 +22,12 @@ export interface User {
         email: string;
         role: string;
       };
+  manager?: {
+    _id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
   workspaceId: string;
   canCreateProjects?: boolean;
   canAssignTasks?: boolean;

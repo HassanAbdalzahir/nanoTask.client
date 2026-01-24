@@ -206,18 +206,6 @@ export default function Header() {
     return false;
   };
 
-  const getLinkStyles = (href: string) => {
-    const isActive = isActiveLink(href);
-    const baseStyles =
-      "px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-300";
-
-    if (isActive) {
-      return `${baseStyles} text-purple-400 bg-purple-500/20 border border-purple-500/30`;
-    }
-
-    return `${baseStyles} text-gray-300 hover:text-white hover:bg-white/10`;
-  };
-
   const getMobileLinkStyles = (href: string) => {
     const isActive = isActiveLink(href);
     const baseStyles = "block px-4 py-3 text-sm font-semibold transition-all rounded-xl";
@@ -260,44 +248,7 @@ export default function Header() {
               )}
             </div>
 
-            {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-2">
-              <Link href="/dashboard" className={getLinkStyles("/dashboard")}>
-                Dashboard
-              </Link>
-              <Link href="/tasks" className={getLinkStyles("/tasks")}>
-                Tasks
-              </Link>
-              <Link href="/projects" className={getLinkStyles("/projects")}>
-                Projects
-              </Link>
-              {user.role !== "Employee" && (
-                <Link
-                  href="/tasks/create"
-                  className={getLinkStyles("/tasks/create")}
-                >
-                  Create Task
-                </Link>
-              )}
-              <Link href="/users" className={getLinkStyles("/users")}>
-                Users
-              </Link>
-              <Link
-                href="/notifications"
-                className={`${getLinkStyles("/notifications")} relative`}
-              >
-                Notifications
-                {unreadCount > 0 && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-gradient-to-r from-red-500 to-pink-500 text-white"
-                  >
-                    {unreadCount}
-                  </motion.span>
-                )}
-              </Link>
-            </nav>
+            {/* Desktop Navigation removed: now handled by AppDrawer */}
 
             {/* Right Side Actions */}
             <div className="hidden md:flex items-center gap-4">

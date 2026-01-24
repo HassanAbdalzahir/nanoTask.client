@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useAuthStore } from "@/store/authStore";
+import axios from "@/lib/axios";
 import { useRouter, useParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
 import { UserStatistics, TimeRangeOption } from "@/types/statistics";
+import type { User } from "@/types/user";
 import {
   ArrowLeft,
   Clock,
@@ -16,17 +18,97 @@ import {
   Sparkles,
   BarChart3,
 } from "lucide-react";
-import axios from "@/lib/axios";
 import { parseApiError } from "@/utils/apiError";
 
 export default function UserProfilePage() {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user: currentUser } = useAuthStore();
   const { addNotification } = useNotificationStore();
   const router = useRouter();
   const params = useParams();
   const userId = params?.userId as string;
 
   const [statistics, setStatistics] = useState<UserStatistics | null>(null);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ role: "", managerId: "" });
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [managers, setManagers] = useState<User[]>([]);
+    // Fetch managers for assignment (for managers only)
+    useEffect(() => {
+      const fetchManagers = async () => {
+        if (!currentUser) return;
+        try {
+          let res;
+          if (currentUser.role === "CEO") {
+            res = await axios.get("/users/available-managers", { params: { excludeUserId: userId } });
+          } else if (currentUser.role === "Manager") {
+            res = await axios.get("/users/subordinates");
+            // Managers can assign to themselves or their subordinates
+            setManagers([{ id: currentUser.id, name: currentUser.name }, ...(res.data.data?.subordinates || [])]);
+            return;
+          } else {
+            setManagers([]);
+            return;
+          }
+          setManagers(res.data.data?.managers || []);
+        } catch {
+          setManagers([]);
+        }
+      };
+      fetchManagers();
+    }, [currentUser, userId]);
+    // Check if current user can edit this user (CEO: any user except self, Manager: subtree)
+    const canEdit = () => {
+      if (!currentUser || !statistics) return false;
+      if (statistics.userId === currentUser.id) return false;
+      if (currentUser.role === "CEO") return true;
+      if (currentUser.role === "Manager") return true; // managers: backend enforces subtree
+      return false;
+    };
+    const openEditModal = () => {
+      // Try to get managerId as string (may be object or string)
+      let managerIdValue = "";
+      if (statistics?.managerId) {
+        if (typeof statistics.managerId === "string") managerIdValue = statistics.managerId;
+        else if (typeof statistics.managerId === "object" && statistics.managerId.id) managerIdValue = statistics.managerId.id;
+        else if (typeof statistics.managerId === "object" && statistics.managerId._id) managerIdValue = statistics.managerId._id;
+      }
+      setEditForm({
+        role: statistics?.userRole || "",
+        managerId: managerIdValue,
+      });
+      setEditError("");
+      setEditModalOpen(true);
+    };
+
+    const handleEditChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      setEditForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    };
+
+    const handleEditSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setEditLoading(true);
+      setEditError("");
+      try {
+        await axios.put(`/users/${userId}`, {
+          role: editForm.role,
+          managerId: editForm.managerId,
+        });
+        setEditModalOpen(false);
+        fetchStatistics();
+        addNotification({
+          type: "success",
+          title: "User updated",
+          message: "User details updated successfully.",
+          duration: 4000,
+        });
+      } catch (err: unknown) {
+        const error = err as { response?: { data?: { message?: string } } };
+        setEditError(error?.response?.data?.message || "Failed to update user");
+      } finally {
+        setEditLoading(false);
+      }
+    };
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRangeOption>("30d");
@@ -229,9 +311,64 @@ export default function UserProfilePage() {
                   <span className="inline-block mt-2 px-3 py-1 text-xs font-semibold rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
                     {stats.userRole}
                   </span>
+                  {canEdit() && (
+                    <button
+                      className="ml-4 px-4 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                      onClick={openEditModal}
+                    >
+                      Edit User
+                    </button>
+                  )}
                 </div>
               </div>
             </motion.div>
+      {/* Edit User Modal */}
+      {editModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-gray-900 text-white rounded-2xl p-8 w-full max-w-md shadow-lg relative">
+            <button className="absolute top-2 right-2 text-gray-400 hover:text-gray-200 text-2xl font-bold" onClick={() => setEditModalOpen(false)}>&times;</button>
+            <h2 className="text-xl font-bold mb-4 text-white">Edit User</h2>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold mb-1 text-gray-200">Role</label>
+                <select
+                  name="role"
+                  value={editForm.role}
+                  onChange={handleEditChange}
+                  className="w-full px-3 py-2 border border-gray-700 rounded-lg focus:outline-none bg-gray-800 text-white"
+                  required
+                >
+                  <option value="Employee">Employee</option>
+                  <option value="Manager">Manager</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1 text-gray-200">Manager</label>
+                <select
+                  name="managerId"
+                  value={editForm.managerId}
+                  onChange={handleEditChange}
+                  className="w-full px-3 py-2 border border-gray-700 rounded-lg focus:outline-none bg-gray-800 text-white"
+                  required
+                >
+                  <option value="">Select manager</option>
+                  {managers.map((m) => (
+                    <option key={m.id || m._id} value={m.id || m._id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
+              {editError && <div className="text-red-400 text-sm">{editError}</div>}
+              <button
+                type="submit"
+                className="w-full py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition disabled:opacity-50"
+                disabled={editLoading}
+              >
+                {editLoading ? "Saving..." : "Save Changes"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
             {/* Key Metrics */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

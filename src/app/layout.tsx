@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/ThemeProvider";
+import AppDrawer from "@/components/AppDrawer";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -24,8 +25,11 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className="dark">
       <body className={`${inter.className} w-full overflow-x-hidden`} suppressHydrationWarning>
         <ThemeProvider>
-          <div className="min-h-screen bg-cosmic-dark w-full cosmic-gradient">
-            {children}
+          <div className="min-h-screen bg-cosmic-dark w-full cosmic-gradient flex flex-row">
+            <AppDrawer />
+            <main className="flex-1 min-h-screen w-full">
+              {children}
+            </main>
           </div>
         </ThemeProvider>
       </body>

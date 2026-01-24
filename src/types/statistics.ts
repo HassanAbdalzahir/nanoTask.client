@@ -13,6 +13,7 @@ export interface UserStatistics {
   userName: string;
   userEmail: string;
   userRole: string;
+  managerId?: string | { id: string; _id?: string };
   totalTasks: number;
   completedTasks: number;
   pendingTasks: number;
