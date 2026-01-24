@@ -10,7 +10,7 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      isDarkMode: false,
+      isDarkMode: true, // Default to dark mode to match app design
       toggleDarkMode: () => {
         const currentState = get();
         const newState = !currentState.isDarkMode;
@@ -26,7 +26,7 @@ export const useThemeStore = create<ThemeState>()(
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.isDarkMode =
-            typeof state.isDarkMode === "boolean" ? state.isDarkMode : false;
+            typeof state.isDarkMode === "boolean" ? state.isDarkMode : true;
         }
       },
     }

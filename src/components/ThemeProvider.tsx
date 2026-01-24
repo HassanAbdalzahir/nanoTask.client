@@ -28,29 +28,19 @@ export default function ThemeProvider({ children }: ThemeProviderProps) {
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  // Initialize theme on mount - only run once
-  useEffect(() => {
-    if (!mounted) return;
-
+    
+    // Sync with the script that ran before hydration
     const root = window.document.documentElement;
     const hasDarkClass = root.classList.contains("dark");
-
-    // Only sync if there's a mismatch and we have a valid state
-    if (typeof isDarkMode === "boolean" && hasDarkClass !== isDarkMode) {
-      if (hasDarkClass) {
-        setDarkMode(true);
-      } else {
-        setDarkMode(false);
-      }
-    }
-    // If no state is set, default to light mode
-    else if (typeof isDarkMode === "undefined") {
-      root.classList.remove("dark");
+    
+    // If the script set dark mode, sync the store
+    if (hasDarkClass && !isDarkMode) {
+      setDarkMode(true);
+    } else if (!hasDarkClass && isDarkMode) {
       setDarkMode(false);
     }
-  }, [mounted, isDarkMode, setDarkMode]); // Only depend on mounted, not isDarkMode
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run once on mount - intentionally excluding isDarkMode and setDarkMode
 
   // Apply theme when isDarkMode changes - only after mount
   useEffect(() => {
@@ -58,16 +48,6 @@ export default function ThemeProvider({ children }: ThemeProviderProps) {
     applyTheme(isDarkMode);
   }, [isDarkMode, mounted]);
 
-  // Prevent hydration mismatch by not rendering until mounted
-  if (!mounted) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors">
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
-        </div>
-      </div>
-    );
-  }
-
+  // Render children immediately to avoid hydration mismatch
   return <>{children}</>;
 }
