@@ -20,7 +20,7 @@ function VerifyEmailForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>();
+  const { register, handleSubmit, setValue, getValues, formState: { errors } } = useForm<FormValues>();
 
   useEffect(() => {
     // Try to get email from URL params first, then from sessionStorage (from login redirect)
@@ -92,7 +92,26 @@ function VerifyEmailForm() {
     setError(null);
     setMessage(null);
     try {
-      const email = (document.getElementById("email") as HTMLInputElement).value;
+      // Get email from form, URL params, or sessionStorage
+      let email = getValues("email");
+      if (!email) {
+        const emailFromUrl = searchParams.get("email");
+        const emailFromSession = typeof window !== "undefined" ? sessionStorage.getItem("verifyEmail") : null;
+        email = emailFromUrl || emailFromSession || "";
+      }
+      
+      // Fallback to getting from hidden input
+      if (!email) {
+        const emailInput = document.getElementById("email") as HTMLInputElement;
+        email = emailInput?.value || "";
+      }
+
+      if (!email) {
+        setError("Email is required. Please refresh the page.");
+        setIsLoading(false);
+        return;
+      }
+
       const res = await axios.post("/auth/send-verification", { email });
       setMessage(res.data.message || "Verification code sent");
     } catch (err: unknown) {
@@ -108,7 +127,28 @@ function VerifyEmailForm() {
     setError(null);
     setMessage(null);
     try {
-      const email = (document.getElementById("email") as HTMLInputElement).value;
+      // Get email from form, URL params, or sessionStorage
+      let email = getValues("email");
+      if (!email) {
+        const emailFromUrl = searchParams.get("email");
+        const emailFromSession = typeof window !== "undefined" ? sessionStorage.getItem("verifyEmail") : null;
+        email = emailFromUrl || emailFromSession || "";
+      }
+      
+      // Fallback to getting from hidden input
+      if (!email) {
+        const emailInput = document.getElementById("email") as HTMLInputElement;
+        email = emailInput?.value || "";
+      }
+
+      if (!email) {
+        setError("Email is required. Please refresh the page.");
+        setIsLoading(false);
+        return;
+      }
+
+      console.log("Skipping verification for email:", email);
+
       const res = await axios.post("/auth/skip-verification", { email });
       setMessage(res.data.message || "Verification skipped for 15 days");
 
