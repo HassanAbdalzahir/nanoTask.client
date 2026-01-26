@@ -483,8 +483,8 @@ export default function DashboardPage() {
             <h1 className="text-4xl sm:text-5xl font-bold text-gradient mb-2">
               Dashboard
             </h1>
-            <p className="text-lg text-gray-400">
-              Welcome back, <span className="text-purple-400 font-semibold">{user?.name}</span>!
+            <p className="text-lg text-gray-600 dark:text-gray-400">
+              Welcome back, <span className="text-purple-600 dark:text-purple-400 font-semibold">{user?.name}</span>!
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
@@ -493,7 +493,7 @@ export default function DashboardPage() {
                 whileHover={{ scale: 1.05, y: -2 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowUserForm(true)}
-                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all text-sm sm:text-base w-full sm:w-auto"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 glass-card rounded-xl text-gray-900 dark:text-white font-semibold border border-gray-200 dark:border-purple-500/30 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all text-sm sm:text-base w-full sm:w-auto"
               >
                 <Users className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0" />
                 <span className="whitespace-nowrap">Create User</span>
@@ -507,7 +507,7 @@ export default function DashboardPage() {
                   setEditingAnnouncement(undefined);
                   setShowAnnouncementForm(true);
                 }}
-                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all text-sm sm:text-base w-full sm:w-auto"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 glass-card rounded-xl text-gray-900 dark:text-white font-semibold border border-gray-200 dark:border-purple-500/30 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all text-sm sm:text-base w-full sm:w-auto"
               >
                 <Megaphone className="h-4 w-4 sm:h-5 sm:w-5 flex-shrink-0" />
                 <span className="whitespace-nowrap">Create Announcement</span>
@@ -538,15 +538,15 @@ export default function DashboardPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: index * 0.1 }}
                 whileHover={{ y: -5, scale: 1.02 }}
-                className="glass-card rounded-2xl p-6 border border-purple-500/20 hover:border-purple-500/40 transition-all group relative overflow-hidden"
+                className="glass-card rounded-2xl p-6 border border-gray-200 dark:border-purple-500/20 hover:border-purple-500/40 dark:hover:border-purple-500/40 transition-all group relative overflow-hidden"
               >
                 <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`} />
                 <div className="relative z-10 flex items-center justify-between">
                   <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-400 mb-2">
+                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
                       {stat.label}
                     </p>
-                    <p className="text-3xl font-bold text-white">
+                    <p className="text-3xl font-bold text-gray-900 dark:text-white">
                       {stat.value}
                     </p>
                   </div>
@@ -584,9 +584,9 @@ export default function DashboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="glass-card rounded-2xl border border-purple-500/20 overflow-hidden"
+          className="glass-card rounded-2xl border border-gray-200 dark:border-purple-500/20 overflow-hidden"
         >
-          <div className="border-b border-purple-500/20 bg-white/5">
+          <div className="border-b border-gray-200 dark:border-purple-500/20 bg-gray-50 dark:bg-white/5">
             <nav className="flex space-x-1 px-6">
               {[
                 { id: "overview", label: "Overview" },
@@ -604,7 +604,7 @@ export default function DashboardPage() {
                   className={`relative px-6 py-4 font-semibold text-sm transition-all ${
                     activeTab === tab.id
                       ? "text-purple-400"
-                      : "text-gray-400 hover:text-gray-300"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-300"
                   }`}
                 >
                   {tab.label}
@@ -631,7 +631,7 @@ export default function DashboardPage() {
                   className="space-y-6"
                 >
                   <div className="flex justify-between items-center">
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                       Announcements
                     </h3>
                     {user?.role === "CEO" && (
@@ -663,17 +663,17 @@ export default function DashboardPage() {
                   className="space-y-6"
                 >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-                    <h3 className="text-xl font-bold text-white">Dashboard Statistics</h3>
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">Dashboard Statistics</h3>
                     <div className="flex flex-wrap items-center gap-3">
                       <select
                         value={statisticsTimeRange}
                         onChange={(e) => setStatisticsTimeRange(e.target.value as "7d" | "30d" | "90d" | "custom")}
-                        className="px-4 py-2 glass-card rounded-lg text-white font-semibold border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                        className="px-4 py-2 glass-card rounded-lg text-gray-900 dark:text-white font-semibold border border-gray-200 dark:border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                       >
-                        <option value="7d" className="bg-gray-800">Last 7 days</option>
-                        <option value="30d" className="bg-gray-800">Last 30 days</option>
-                        <option value="90d" className="bg-gray-800">Last 90 days</option>
-                        <option value="custom" className="bg-gray-800">Custom Range</option>
+                        <option value="7d" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Last 7 days</option>
+                        <option value="30d" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Last 30 days</option>
+                        <option value="90d" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Last 90 days</option>
+                        <option value="custom" className="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">Custom Range</option>
                       </select>
                       {statisticsTimeRange === "custom" && (
                         <div className="flex items-center gap-2">
@@ -681,14 +681,14 @@ export default function DashboardPage() {
                             type="date"
                             value={statisticsCustomStartDate}
                             onChange={(e) => setStatisticsCustomStartDate(e.target.value)}
-                            className="px-4 py-2 glass-card rounded-lg text-white border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                            className="px-4 py-2 glass-card rounded-lg text-gray-900 dark:text-white border border-gray-200 dark:border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                           />
-                          <span className="text-gray-400">to</span>
+                          <span className="text-gray-600 dark:text-gray-400">to</span>
                           <input
                             type="date"
                             value={statisticsCustomEndDate}
                             onChange={(e) => setStatisticsCustomEndDate(e.target.value)}
-                            className="px-4 py-2 glass-card rounded-lg text-white border border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                            className="px-4 py-2 glass-card rounded-lg text-gray-900 dark:text-white border border-gray-200 dark:border-purple-500/30 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                           />
                         </div>
                       )}
@@ -712,10 +712,10 @@ export default function DashboardPage() {
                   className="space-y-6"
                 >
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-bold text-white">Projects</h3>
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">Projects</h3>
                     <Link
                       href="/projects"
-                      className="inline-flex items-center gap-2 px-4 py-2 glass-card rounded-lg text-white font-semibold text-sm border border-purple-500/30 hover:border-purple-500/50 transition-all"
+                      className="inline-flex items-center gap-2 px-4 py-2 glass-card rounded-lg text-gray-900 dark:text-white font-semibold text-sm border border-gray-200 dark:border-purple-500/30 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all"
                     >
                       View All →
                     </Link>
@@ -724,7 +724,7 @@ export default function DashboardPage() {
                   {projects.length === 0 ? (
                     <div className="text-center py-12">
                       <ClipboardList className="h-16 w-16 text-gray-600 mx-auto mb-4 opacity-50" />
-                      <p className="text-gray-400">No projects found.</p>
+                      <p className="text-gray-600 dark:text-gray-400">No projects found.</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -741,18 +741,18 @@ export default function DashboardPage() {
                               <div className="relative z-10">
                                 <div className="flex items-start justify-between gap-3 mb-3">
                                   <div className="min-w-0">
-                                    <div className="text-lg font-bold text-white truncate">{p.name}</div>
+                                    <div className="text-lg font-bold text-gray-900 dark:text-white truncate">{p.name}</div>
                                     {p.description && (
-                                      <div className="text-sm text-gray-400 mt-1 line-clamp-2">{p.description}</div>
+                                      <div className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{p.description}</div>
                                     )}
                                   </div>
                                   {typeof p._count?.tasks === "number" && (
-                                    <div className="text-xs text-gray-300 bg-purple-500/15 border border-purple-500/25 px-2 py-1 rounded-lg">
+                                    <div className="text-xs text-gray-700 dark:text-gray-300 bg-purple-100 dark:bg-purple-500/15 border border-purple-200 dark:border-purple-500/25 px-2 py-1 rounded-lg">
                                       {p._count.tasks} tasks
                                     </div>
                                   )}
                                 </div>
-                                <div className="text-xs text-gray-500">
+                                <div className="text-xs text-gray-600 dark:text-gray-500">
                                   Click to view tasks & filters
                                 </div>
                               </div>
@@ -775,13 +775,13 @@ export default function DashboardPage() {
                   className="space-y-6"
                 >
                   <div>
-                    <h3 className="text-xl font-bold text-white mb-6">
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
                       Recent Tasks
                     </h3>
                     {tasks.length === 0 ? (
                       <div className="text-center py-12">
                         <ClipboardList className="h-16 w-16 text-gray-600 mx-auto mb-4 opacity-50" />
-                        <p className="text-gray-400">No tasks found.</p>
+                        <p className="text-gray-600 dark:text-gray-400">No tasks found.</p>
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -803,7 +803,7 @@ export default function DashboardPage() {
                   {projects.length > 0 && (
                     <div className="mt-8">
                       <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-xl font-bold text-white">
+                        <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                           Recent Projects
                         </h3>
                         <Link
@@ -822,22 +822,22 @@ export default function DashboardPage() {
                             transition={{ delay: index * 0.08 }}
                           >
                             <Link href={`/projects/${p.id}`}>
-                              <div className="glass-card rounded-2xl border border-purple-500/20 hover:border-purple-500/40 p-6 cursor-pointer transition-all group relative overflow-hidden h-full">
+                              <div className="glass-card rounded-2xl border border-gray-200 dark:border-purple-500/20 hover:border-purple-500/40 dark:hover:border-purple-500/40 p-6 cursor-pointer transition-all group relative overflow-hidden h-full">
                                 <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-blue-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
                                 <div className="relative z-10">
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
-                                      <div className="text-lg font-bold text-white truncate">
+                                      <div className="text-lg font-bold text-gray-900 dark:text-white truncate">
                                         {p.name}
                                       </div>
                                       {p.description && (
-                                        <div className="text-sm text-gray-400 mt-1 line-clamp-2">
+                                        <div className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
                                           {p.description}
                                         </div>
                                       )}
                                     </div>
                                     {typeof p._count?.tasks === "number" && (
-                                      <div className="text-xs text-gray-300 bg-purple-500/15 border border-purple-500/25 px-2 py-1 rounded-lg">
+                                      <div className="text-xs text-gray-700 dark:text-gray-300 bg-purple-100 dark:bg-purple-500/15 border border-purple-200 dark:border-purple-500/25 px-2 py-1 rounded-lg">
                                         {p._count.tasks} tasks
                                       </div>
                                     )}
@@ -852,7 +852,7 @@ export default function DashboardPage() {
                   )}
                   {announcements.length > 0 && (
                     <div className="mt-8">
-                      <h3 className="text-xl font-bold text-white mb-6">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
                         Recent Announcements
                       </h3>
                       <AnnouncementsList announcements={announcements.slice(0, 3)} />
@@ -870,7 +870,7 @@ export default function DashboardPage() {
                   transition={{ duration: 0.3 }}
                 >
                   <div className="flex justify-between items-center mb-6">
-                    <h3 className="text-xl font-bold text-white">
+                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                       All Tasks
                     </h3>
                     <motion.button
@@ -937,7 +937,7 @@ export default function DashboardPage() {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
                 onClick={(e) => e.stopPropagation()}
-                className="glass-card rounded-3xl p-8 max-w-2xl w-full border border-purple-500/30 shadow-2xl"
+                className="glass-card rounded-3xl p-8 max-w-2xl w-full border border-gray-200 dark:border-purple-500/30 shadow-2xl"
               >
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-gradient">Assign Task</h2>
@@ -945,7 +945,7 @@ export default function DashboardPage() {
                     onClick={() => setShowTaskForm(false)}
                     className="p-2 hover:bg-white/10 rounded-lg transition-colors"
                   >
-                    <X className="h-5 w-5 text-gray-400" />
+                    <X className="h-5 w-5 text-gray-600 dark:text-gray-400" />
                   </button>
                 </div>
                 <AssignTaskForm
@@ -970,7 +970,7 @@ export default function DashboardPage() {
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
                 onClick={(e) => e.stopPropagation()}
-                className="glass-card rounded-3xl p-8 max-w-2xl w-full border border-purple-500/30 shadow-2xl"
+                className="glass-card rounded-3xl p-8 max-w-2xl w-full border border-gray-200 dark:border-purple-500/30 shadow-2xl"
               >
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-gradient">Create User</h2>
@@ -978,7 +978,7 @@ export default function DashboardPage() {
                     onClick={() => setShowUserForm(false)}
                     className="p-2 hover:bg-white/10 rounded-lg transition-colors"
                   >
-                    <X className="h-5 w-5 text-gray-400" />
+                    <X className="h-5 w-5 text-gray-600 dark:text-gray-400" />
                   </button>
                 </div>
                 <CreateUserForm onUserCreated={handleUserCreated} />

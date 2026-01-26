@@ -37,6 +37,20 @@ export default function DashboardStatisticsComponent({
   const [statistics, setStatistics] = useState<DashboardStatistics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const checkTheme = () => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    };
+    checkTheme();
+    const observer = new MutationObserver(checkTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   const getDateRange = (range: TimeRangeOption) => {
     const endDate = new Date();
@@ -165,15 +179,15 @@ export default function DashboardStatisticsComponent({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
-              className="glass-card rounded-xl border border-purple-500/20 p-4"
+              className="glass-card rounded-xl border border-gray-200 dark:border-purple-500/20 p-4 shadow-md hover:shadow-lg dark:shadow-none dark:hover:shadow-none transition-shadow"
             >
               <div className="flex items-center justify-between mb-2">
-                <div className={`p-2 rounded-lg bg-gradient-to-br ${metric.color}`}>
+                <div className={`p-2 rounded-lg bg-gradient-to-br ${metric.color} shadow-sm`}>
                   <Icon className="h-4 w-4 text-white" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-white mb-1">{metric.value}</div>
-              <div className="text-xs text-gray-400">{metric.label}</div>
+              <div className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{metric.value}</div>
+              <div className="text-xs text-gray-600 dark:text-gray-400">{metric.label}</div>
             </motion.div>
           );
         })}
@@ -186,19 +200,20 @@ export default function DashboardStatisticsComponent({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="glass-card rounded-2xl border border-purple-500/20 p-6"
+          className="glass-card rounded-2xl border border-gray-200 dark:border-purple-500/20 p-6 shadow-md dark:shadow-none"
         >
-          <h3 className="text-lg font-bold text-white mb-4">Daily Tasks</h3>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Daily Tasks</h3>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4a5568" />
-              <XAxis dataKey="date" stroke="#9ca3af" />
-              <YAxis stroke="#9ca3af" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#d1d5db" className="dark:stroke-[#4a5568]" />
+              <XAxis dataKey="date" stroke="#6b7280" className="dark:stroke-[#9ca3af]" />
+              <YAxis stroke="#6b7280" className="dark:stroke-[#9ca3af]" />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "#1f2937",
-                  border: "1px solid #7c3aed",
+                  backgroundColor: isDark ? "#1f2937" : "#ffffff",
+                  border: isDark ? "1px solid #7c3aed" : "1px solid #e5e7eb",
                   borderRadius: "8px",
+                  color: isDark ? "#ffffff" : "#1f2937",
                 }}
               />
               <Legend />
@@ -225,9 +240,9 @@ export default function DashboardStatisticsComponent({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="glass-card rounded-2xl border border-purple-500/20 p-6"
+          className="glass-card rounded-2xl border border-gray-200 dark:border-purple-500/20 p-6 shadow-md dark:shadow-none"
         >
-          <h3 className="text-lg font-bold text-white mb-4">Task Status Breakdown</h3>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Task Status Breakdown</h3>
           <div className="space-y-4">
             {[
               { label: "Pending", value: statistics.pendingTasks, color: "bg-yellow-500" },
@@ -237,10 +252,10 @@ export default function DashboardStatisticsComponent({
             ].map((status) => (
               <div key={status.label}>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-gray-300">{status.label}</span>
-                  <span className="text-white font-semibold">{status.value}</span>
+                  <span className="text-gray-700 dark:text-gray-300">{status.label}</span>
+                  <span className="text-gray-900 dark:text-white font-semibold">{status.value}</span>
                 </div>
-                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div className="h-2 bg-gray-200 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
                     className={`h-full ${status.color} transition-all duration-500`}
                     style={{
@@ -262,25 +277,25 @@ export default function DashboardStatisticsComponent({
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.6 }}
-        className="glass-card rounded-2xl border border-purple-500/20 p-6"
+        className="glass-card rounded-2xl border border-gray-200 dark:border-purple-500/20 p-6 shadow-md dark:shadow-none"
       >
-        <h3 className="text-lg font-bold text-white mb-4">Overview</h3>
+        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Overview</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center">
-            <div className="text-2xl font-bold text-white">{statistics.totalUsers}</div>
-            <div className="text-sm text-gray-400">Total Users</div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.totalUsers}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">Total Users</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-white">{statistics.activeUsers}</div>
-            <div className="text-sm text-gray-400">Active Users</div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.activeUsers}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">Active Users</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-white">{statistics.tasksCreated}</div>
-            <div className="text-sm text-gray-400">Tasks Created</div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.tasksCreated}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">Tasks Created</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-white">{statistics.tasksCompleted}</div>
-            <div className="text-sm text-gray-400">Tasks Completed</div>
+            <div className="text-2xl font-bold text-gray-900 dark:text-white">{statistics.tasksCompleted}</div>
+            <div className="text-sm text-gray-600 dark:text-gray-400">Tasks Completed</div>
           </div>
         </div>
       </motion.div>

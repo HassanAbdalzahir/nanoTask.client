@@ -90,8 +90,8 @@ export default function UserList({ users }: UserListProps) {
         >
           <Users className="h-20 w-20 text-gray-600 mx-auto opacity-50" />
         </motion.div>
-        <h3 className="text-2xl font-bold text-white mb-3">No users found</h3>
-        <p className="text-gray-400">Create users to see them here</p>
+        <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">No users found</h3>
+        <p className="text-gray-600 dark:text-gray-400">Create users to see them here</p>
       </div>
     );
   }
@@ -103,22 +103,22 @@ export default function UserList({ users }: UserListProps) {
         <table className="min-w-full divide-y divide-purple-500/20">
           <thead className="bg-white/5">
             <tr>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 User
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Role
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Assigned to
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Status
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Last Login
               </th>
-              <th className="px-6 py-4 text-left text-xs font-bold text-gray-300 uppercase tracking-wider">
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Join Date
               </th>
             </tr>
@@ -150,20 +150,20 @@ export default function UserList({ users }: UserListProps) {
                       )}
                     </div>
                     <div className="ml-4">
-                      <div className="text-sm font-bold text-white flex items-center gap-2">
+                      <div className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
                         {user.name}
                         {"isOnline" in user && (
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold ${
                             user.isOnline
                               ? "bg-green-500/20 text-green-300 border border-green-500/50"
-                              : "bg-gray-500/20 text-gray-300 border border-gray-500/50"
+                              : "bg-gray-200 dark:bg-gray-500/20 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-500/50"
                           }`}>
                             <Circle className={`h-2 w-2 ${user.isOnline ? "fill-green-300" : "fill-gray-300"}`} />
                             {user.isOnline ? "Online" : "Offline"}
                           </span>
                         )}
                       </div>
-                      <div className="text-sm text-gray-400">
+                      <div className="text-sm text-gray-600 dark:text-gray-400">
                         {user.email}
                       </div>
                     </div>
@@ -181,7 +181,7 @@ export default function UserList({ users }: UserListProps) {
                     </span>
                   </div>
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
                   {user.role !== "CEO" && ((user.manager && user.manager.name) || (user.managerId && typeof user.managerId === "object" && user.managerId.name)) ? (
                     <div className="flex items-center gap-2">
                       <UserIcon className="h-4 w-4 text-purple-400" />
@@ -196,7 +196,7 @@ export default function UserList({ users }: UserListProps) {
                     <span className="text-gray-500">-</span>
                   )}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
                   {"isOnline" in user ? (
                     user.isOnline ? (
                       <span className="inline-flex items-center gap-1 text-green-400">
@@ -213,7 +213,7 @@ export default function UserList({ users }: UserListProps) {
                     <span className="text-gray-500">-</span>
                   )}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
                   {"lastSeen" in user && user.lastSeen ? (
                     <div className="flex items-center gap-1">
                       <Clock className="h-3 w-3 text-purple-400" />
@@ -225,7 +225,7 @@ export default function UserList({ users }: UserListProps) {
                     <span className="text-gray-500">Never</span>
                   )}
                 </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
                   {("createdAt" in user && user.createdAt) ? new Date(user.createdAt).toLocaleDateString() : "N/A"}
                 </td>
               </motion.tr>
@@ -265,7 +265,7 @@ export default function UserList({ users }: UserListProps) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-white truncate">
+                      <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
                         {user.name}
                       </h3>
                       {"isOnline" in user && (

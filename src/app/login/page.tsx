@@ -29,7 +29,14 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/dashboard");
+      // Check for return URL and redirect back
+      const returnUrl = sessionStorage.getItem("returnUrl");
+      if (returnUrl && returnUrl !== "/login") {
+        sessionStorage.removeItem("returnUrl");
+        router.push(returnUrl);
+      } else {
+        router.push("/dashboard");
+      }
     }
   }, [isAuthenticated, router]);
 
@@ -50,6 +57,15 @@ export default function LoginPage() {
 
       // Initialize socket connection
       initializeSocket(accessToken);
+
+      // Check for return URL and redirect back
+      const returnUrl = sessionStorage.getItem("returnUrl");
+      if (returnUrl && returnUrl !== "/login") {
+        sessionStorage.removeItem("returnUrl");
+        router.push(returnUrl);
+      } else {
+        router.push("/dashboard");
+      }
 
       // Attendance prompt (non-blocking) once per day
       try {

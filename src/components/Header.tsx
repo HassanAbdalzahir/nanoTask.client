@@ -221,7 +221,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="glass-card border-b border-purple-500/20 backdrop-blur-xl sticky top-0 z-40">
+      <header className="glass-card border-b border-gray-200 dark:border-purple-500/20 backdrop-blur-xl sticky top-0 z-40 shadow-sm dark:shadow-none bg-white/95 dark:bg-cosmic-dark/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             {/* Logo and Workspace */}
@@ -241,9 +241,9 @@ export default function Header() {
                 </span>
               </Link>
               {workspace && (
-                <div className="hidden sm:flex items-center gap-2 px-4 py-2 glass-card rounded-xl border border-purple-500/20">
-                  <Building className="h-4 w-4 text-purple-400" />
-                  <span className="text-sm text-gray-300 font-medium">{workspace.name}</span>
+                <div className="hidden sm:flex items-center gap-2 px-4 py-2 glass-card rounded-xl border border-gray-200 dark:border-purple-500/20 shadow-sm dark:shadow-none bg-white/80 dark:bg-white/5">
+                  <Building className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">{workspace.name}</span>
                 </div>
               )}
             </div>
@@ -257,7 +257,7 @@ export default function Header() {
                 <motion.button
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  className="p-3 text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-all relative"
+                  className="p-3 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-all relative"
                   onClick={() => {
                     setShowNotifications((prev) => !prev);
                     if (!showNotifications) {
@@ -289,17 +289,17 @@ export default function Header() {
                     >
                       {notifications.length === 0 ? (
                         <div className="px-4 py-8 text-center">
-                          <Bell className="h-12 w-12 text-gray-600 mx-auto mb-3 opacity-50" />
-                          <p className="text-sm text-gray-400">No notifications</p>
+                          <Bell className="h-12 w-12 text-gray-400 dark:text-gray-600 mx-auto mb-3 opacity-50" />
+                          <p className="text-sm text-gray-500 dark:text-gray-400">No notifications</p>
                         </div>
                       ) : (
                         <div className="max-h-80 overflow-y-auto">
                           {notifications.slice(0, 5).map((notification) => (
                             <div
                               key={notification.id}
-                              className={`flex items-start px-4 py-3 hover:bg-white/5 transition-colors border-b last:border-b-0 border-purple-500/10 ${
+                              className={`flex items-start px-4 py-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors border-b last:border-b-0 border-gray-200 dark:border-purple-500/10 ${
                                 !notification.isRead
-                                  ? "bg-purple-500/10"
+                                  ? "bg-purple-50 dark:bg-purple-500/10"
                                   : ""
                               }`}
                             >
@@ -318,23 +318,23 @@ export default function Header() {
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-sm text-white flex items-center gap-2">
+                                <div className="font-semibold text-sm text-gray-900 dark:text-white flex items-center gap-2">
                                   {notification.title}
                                   {!notification.isRead && (
                                     <span className="w-2 h-2 bg-purple-400 rounded-full"></span>
                                   )}
                                 </div>
-                                <div className="text-xs text-gray-400 break-words mt-1">
+                                <div className="text-xs text-gray-600 dark:text-gray-400 break-words mt-1">
                                   {notification.message}
                                 </div>
-                                <div className="text-xs text-gray-500 mt-2">
+                                <div className="text-xs text-gray-600 dark:text-gray-500 mt-2">
                                   {new Date(
                                     notification.timestamp
                                   ).toLocaleTimeString()}
                                 </div>
                               </div>
                               <button
-                                className="ml-2 text-gray-500 hover:text-gray-300 flex-shrink-0"
+                                className="ml-2 text-gray-600 dark:text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 flex-shrink-0"
                                 onClick={() =>
                                   removeNotification(notification.id)
                                 }
@@ -345,10 +345,10 @@ export default function Header() {
                             </div>
                           ))}
                           {notifications.length > 5 && (
-                            <div className="px-4 py-3 text-center border-t border-purple-500/10">
+                            <div className="px-4 py-3 text-center border-t border-gray-200 dark:border-purple-500/10">
                               <Link
                                 href="/notifications"
-                                className="text-sm text-purple-400 hover:text-purple-300 font-semibold transition-colors"
+                                className="text-sm text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 font-semibold transition-colors"
                               >
                                 View all {notifications.length} notifications →
                               </Link>
@@ -369,7 +369,7 @@ export default function Header() {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex items-center gap-3 text-gray-300 hover:text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all hover:bg-white/10 glass-card border border-purple-500/20"
+                  className="flex items-center gap-3 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all hover:bg-gray-100 dark:hover:bg-white/10 glass-card border border-gray-200 dark:border-purple-500/20"
                 >
                   <div className="p-2 rounded-lg bg-gradient-to-br from-purple-600 to-blue-600">
                     <User className="h-4 w-4 text-white" />
@@ -387,12 +387,12 @@ export default function Header() {
                       initial={{ opacity: 0, y: -10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                      className="absolute right-0 mt-2 w-56 glass-card rounded-2xl shadow-2xl py-2 z-50 border border-purple-500/30"
+                      className="absolute right-0 mt-2 w-56 glass-card rounded-2xl shadow-2xl py-2 z-50 border border-gray-200 dark:border-purple-500/30"
                     >
                       <Link
                         href="/login-logs"
                         onClick={() => setShowUserMenu(false)}
-                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
                       >
                         <Shield className="h-4 w-4" />
                         <span>Login Logs</span>
@@ -400,7 +400,7 @@ export default function Header() {
                       <div className="border-t border-purple-500/20 my-1" />
                       <button
                         onClick={handleAttendanceCheckIn}
-                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         disabled={isCheckingAttendance}
                       >
                         <CheckCircle className="h-4 w-4" />
@@ -415,7 +415,7 @@ export default function Header() {
                       <div className="border-t border-purple-500/20 my-1" />
                       <button
                         onClick={handlePasswordChange}
-                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
                       >
                         <Settings className="h-4 w-4" />
                         <span>Change Password</span>
@@ -440,7 +440,7 @@ export default function Header() {
               <motion.button
                 whileTap={{ scale: 0.9 }}
                 onClick={() => setShowMobileMenu(!showMobileMenu)}
-                className="p-2 text-gray-300 hover:text-white hover:bg-white/10 rounded-xl transition-all"
+                className="p-2 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-all"
               >
                 {showMobileMenu ? (
                   <X className="h-6 w-6" />
@@ -531,8 +531,8 @@ export default function Header() {
                           <User className="h-4 w-4 text-white" />
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-white">{user.name}</div>
-                          <div className="text-xs text-purple-300 bg-purple-500/20 px-2 py-1 rounded-lg border border-purple-500/30 inline-block mt-1">
+                          <div className="text-sm font-semibold text-gray-900 dark:text-white">{user.name}</div>
+                          <div className="text-xs text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-500/30 inline-block mt-1">
                             {user.role}
                           </div>
                         </div>
@@ -543,14 +543,14 @@ export default function Header() {
                     <Link
                       href="/login-logs"
                       onClick={closeMobileMenu}
-                      className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors rounded-xl"
+                      className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors rounded-xl"
                     >
                       <Shield className="h-4 w-4" />
                       <span>Login Logs</span>
                     </Link>
                     <button
                       onClick={handlePasswordChange}
-                      className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-300 hover:text-white hover:bg-white/10 transition-colors rounded-xl"
+                      className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors rounded-xl"
                     >
                       <Settings className="h-4 w-4" />
                       <span>Change Password</span>

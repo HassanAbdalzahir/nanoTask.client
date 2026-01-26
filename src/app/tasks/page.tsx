@@ -287,7 +287,7 @@ export default function TasksPage() {
               whileTap={{ scale: 0.95 }}
               onClick={refreshTasks}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-2 px-6 py-3 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-6 py-3 glass-card rounded-xl text-gray-900 dark:text-white font-semibold border border-gray-200 dark:border-purple-500/30 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RefreshCw
                 className={`h-5 w-5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -328,7 +328,7 @@ export default function TasksPage() {
                   id="filter"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value as TaskFilter)}
-                  className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15"
+                  className="w-full pl-12 pr-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15"
                 >
                   <option value="" className="bg-gray-800">Select Filter...</option>
                   <option value="assigned" className="bg-gray-800">Assigned to Me</option>
@@ -353,7 +353,7 @@ export default function TasksPage() {
                 id="statusFilter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as TaskStatus)}
-                className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15"
+                className="w-full px-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15"
               >
                 <option value="all" className="bg-gray-800">All Statuses</option>
                 <option value="pending" className="bg-gray-800">Pending</option>
@@ -378,7 +378,7 @@ export default function TasksPage() {
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Search tasks..."
-                  className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15"
+                  className="w-full pl-12 pr-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15"
                 />
               </div>
             </div>
@@ -459,7 +459,7 @@ export default function TasksPage() {
                 >
                   <ClipboardList className="h-20 w-20 text-gray-600 mx-auto opacity-50" />
                 </motion.div>
-                <h3 className="text-2xl font-bold text-white mb-3">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
                   No tasks found
                 </h3>
                 <p className="text-gray-400 mb-6">

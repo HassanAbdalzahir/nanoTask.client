@@ -335,7 +335,7 @@ export default function UsersPage() {
                     type="date"
                     value={attendanceFrom}
                     onChange={(e) => setAttendanceFrom(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                    className="w-full px-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                   />
                 </div>
                 <div className="flex-1">
@@ -344,7 +344,7 @@ export default function UsersPage() {
                     type="date"
                     value={attendanceTo}
                     onChange={(e) => setAttendanceTo(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                    className="w-full px-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                   />
                 </div>
                 <div className="flex-1">
@@ -352,7 +352,7 @@ export default function UsersPage() {
                   <select
                     value={attendanceUserId}
                     onChange={(e) => setAttendanceUserId(e.target.value)}
-                    className="w-full px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                    className="w-full px-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50"
                   >
                     <option value="" className="bg-gray-800">All</option>
                     {((usersWithStatus.length > 0 ? usersWithStatus : users) as UserIdLike[]).map((u) => {
@@ -380,7 +380,7 @@ export default function UsersPage() {
                       setAttendanceTo(d);
                       setAttendanceUserId("");
                     }}
-                    className="px-5 py-3 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
+                    className="px-5 py-3 glass-card rounded-xl text-gray-900 dark:text-white font-semibold border border-gray-200 dark:border-purple-500/30 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all"
                   >
                     Reset
                   </button>
@@ -479,7 +479,7 @@ export default function UsersPage() {
                   placeholder="Search users..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
+                  className="w-full pl-12 pr-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15 text-base"
                 />
               </div>
             </div>
@@ -490,7 +490,7 @@ export default function UsersPage() {
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="px-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base min-w-[180px]"
+                className="px-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15 text-base min-w-[180px]"
               >
                 <option value="all" className="bg-gray-800">All Roles</option>
                 <option value="CEO" className="bg-gray-800">CEO ({getRoleCount("CEO")})</option>

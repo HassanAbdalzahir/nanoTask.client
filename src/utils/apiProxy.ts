@@ -37,12 +37,32 @@ export async function proxyToBackend(
     const cookieHeader = req.headers.get("cookie");
     if (cookieHeader) {
       headers["cookie"] = cookieHeader;
+      // Log cookie presence for debugging (masked)
+      if (process.env.NODE_ENV === 'development') {
+        const cookieCount = cookieHeader.split(';').length;
+        console.log(`[apiProxy] Forwarding ${cookieCount} cookie(s)`);
+      }
+    } else {
+      // Log missing cookies for debugging
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[apiProxy] WARNING: No cookies in request`);
+      }
     }
     
     // Forward authorization header for JWT tokens
     const authHeader = req.headers.get("authorization");
     if (authHeader) {
       headers["authorization"] = authHeader;
+      // Log auth header presence (masked)
+      if (process.env.NODE_ENV === 'development') {
+        const tokenPreview = authHeader.length > 20 ? `${authHeader.substring(0, 20)}...` : authHeader;
+        console.log(`[apiProxy] Forwarding Authorization header: ${tokenPreview}`);
+      }
+    } else {
+      // Log missing auth header for debugging
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[apiProxy] WARNING: No Authorization header in request`);
+      }
     }
     
     // Forward CSRF token for security
@@ -125,10 +145,28 @@ export async function proxyToBackend(
     // Create response with proper headers
     const response = NextResponse.json(data, { status: res.status });
     
-    // Forward Set-Cookie headers from backend to frontend
-    const setCookieHeader = res.headers.get("set-cookie");
-    if (setCookieHeader) {
-      response.headers.set("set-cookie", setCookieHeader);
+    // Forward ALL Set-Cookie headers from backend to frontend
+    // Backend may set multiple cookies (accessToken, refreshToken, csrf-token)
+    try {
+      // getSetCookie() is available in Node.js 18+
+      const setCookieHeaders = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
+      if (setCookieHeaders && setCookieHeaders.length > 0) {
+        // Next.js requires Set-Cookie headers to be set individually
+        setCookieHeaders.forEach((cookie) => {
+          response.headers.append("set-cookie", cookie);
+        });
+        // Log for debugging
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`[apiProxy] Forwarding ${setCookieHeaders.length} Set-Cookie header(s)`);
+        }
+      }
+    } catch (error) {
+      // Fallback: try to get single Set-Cookie header (older Node.js versions)
+      const setCookieHeader = res.headers.get("set-cookie");
+      if (setCookieHeader) {
+        response.headers.set("set-cookie", setCookieHeader);
+      }
+      console.warn("[apiProxy] Could not get all Set-Cookie headers, using fallback:", error);
     }
     
     // Forward CSRF token header

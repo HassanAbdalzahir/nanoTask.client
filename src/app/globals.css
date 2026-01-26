@@ -3,6 +3,25 @@
 :root {
   --font-inter: 'Inter', system-ui, sans-serif;
   --font-display: 'Inter', system-ui, sans-serif;
+  --sidebar-bg: #ffffff;
+}
+
+.dark {
+  --sidebar-bg: #0a0a0f;
+}
+
+/* Force sidebar background colors - using CSS variables for better control */
+aside[data-sidebar] {
+  background-color: var(--sidebar-bg, #ffffff) !important;
+}
+
+/* Ensure sidebar has proper text color in light mode */
+aside[data-sidebar]:not(.dark) {
+  color: #1f2937;
+}
+
+.dark aside[data-sidebar] {
+  color: #ffffff;
 }
 
 /* Base reset - but allow Tailwind utilities to override */
@@ -18,13 +37,19 @@ html {
 
 body {
   font-family: var(--font-inter);
-  background: #0a0a0f;
-  color: #ffffff;
+  background: #ffffff;
+  color: #1f2937;
   overflow-x: hidden;
   margin: 0;
   padding: 0;
   width: 100%;
   min-height: 100vh;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.dark body {
+  background: #0a0a0f;
+  color: #ffffff;
 }
 
 #__next,
@@ -52,25 +77,51 @@ body {
   }
   
   .cosmic-gradient {
+    background: linear-gradient(135deg, #f9fafb 0%, #e5e7eb 50%, #f9fafb 100%);
+    transition: background 0.3s ease;
+  }
+
+  .dark .cosmic-gradient {
     background: linear-gradient(135deg, #0a0a0f 0%, #1a0a2e 50%, #0a0a0f 100%);
   }
 
   .glass-effect {
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.7);
     backdrop-filter: blur(10px);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .dark .glass-effect {
+    background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .glass-card {
-    background: rgba(26, 26, 46, 0.6);
+    background: rgba(255, 255, 255, 0.8);
     backdrop-filter: blur(20px);
     border: 1px solid rgba(139, 92, 246, 0.2);
+    transition: background 0.3s ease, border-color 0.3s ease;
+    color: #1f2937;
+  }
+
+  .dark .glass-card {
+    background: rgba(26, 26, 46, 0.6);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    color: #ffffff;
   }
   
   /* Override for feature cards (they should be left-aligned) */
   .glass-card h3,
   .glass-card > p:not(:first-child) {
     text-align: left !important;
+  }
+  
+  /* Ensure text colors in glass-card respect explicit color classes */
+  .glass-card .text-gray-900,
+  .glass-card .text-gray-700,
+  .glass-card .text-gray-600 {
+    color: inherit !important;
   }
 }
 
@@ -80,27 +131,116 @@ body {
 }
 
 ::-webkit-scrollbar-track {
+  background: #f3f4f6;
+  transition: background 0.3s ease;
+}
+
+.dark ::-webkit-scrollbar-track {
   background: #0a0a0f;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #6b46c1;
+  background: #9ca3af;
   border-radius: 4px;
+  transition: background 0.3s ease;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #6b46c1;
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  background: #6b7280;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
   background: #8b5cf6;
 }
 
-/* Ensure dark mode */
-.dark body,
-body {
-  background-color: #0a0a0f;
-  color: #ffffff;
+/* Input and form element styles */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+textarea,
+select {
+  background-color: #ffffff !important;
+  color: #1f2937 !important;
+  border: 1px solid #d1d5db !important;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="date"]:focus,
+input[type="time"]:focus,
+input[type="datetime-local"]:focus,
+textarea:focus,
+select:focus {
+  background-color: #ffffff !important;
+  color: #1f2937 !important;
+  border-color: #9333ea !important;
+  outline: none !important;
+}
+
+input[type="text"]::placeholder,
+input[type="email"]::placeholder,
+input[type="password"]::placeholder,
+input[type="number"]::placeholder,
+textarea::placeholder {
+  color: #9ca3af !important;
+}
+
+.dark input[type="text"],
+.dark input[type="email"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="date"],
+.dark input[type="time"],
+.dark input[type="datetime-local"],
+.dark textarea,
+.dark select {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(139, 92, 246, 0.3) !important;
+}
+
+.dark input[type="text"]:focus,
+.dark input[type="email"]:focus,
+.dark input[type="password"]:focus,
+.dark input[type="number"]:focus,
+.dark input[type="date"]:focus,
+.dark input[type="time"]:focus,
+.dark input[type="datetime-local"]:focus,
+.dark textarea:focus,
+.dark select:focus {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+  border-color: rgba(139, 92, 246, 0.6) !important;
+}
+
+.dark input[type="text"]::placeholder,
+.dark input[type="email"]::placeholder,
+.dark input[type="password"]::placeholder,
+.dark input[type="number"]::placeholder,
+.dark textarea::placeholder {
+  color: rgba(156, 163, 175, 0.7) !important;
 }
 
 select, select:focus, select:active {
-  background-color: #181825 !important;
+  background-color: #ffffff !important;
+  color: #1f2937 !important;
+  border: 1px solid #d1d5db !important;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.dark select, .dark select:focus, .dark select:active {
+  background-color: rgba(255, 255, 255, 0.1) !important;
   color: #fff !important;
-  border: 1px solid #444 !important;
+  border: 1px solid rgba(139, 92, 246, 0.3) !important;
 }
