@@ -106,7 +106,14 @@ export async function authenticatedFetch(
   const csrfToken = getCookie("csrf-token");
 
   // Prepare headers
+  // If body is FormData, don't set Content-Type (browser will set it with boundary)
+  const isFormData = fetchOptions.body instanceof FormData;
   const headers = new Headers(fetchOptions.headers);
+  
+  // Only set Content-Type if not FormData and not already set
+  if (!isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   
   if (accessToken) {
     headers.set("Authorization", `Bearer ${accessToken}`);
@@ -130,7 +137,14 @@ export async function authenticatedFetch(
 
     if (newAccessToken) {
       // Retry the original request with new token
+      const retryIsFormData = fetchOptions.body instanceof FormData;
       const retryHeaders = new Headers(fetchOptions.headers);
+      
+      // Only set Content-Type if not FormData and not already set
+      if (!retryIsFormData && !retryHeaders.has("Content-Type")) {
+        retryHeaders.set("Content-Type", "application/json");
+      }
+      
       retryHeaders.set("Authorization", `Bearer ${newAccessToken}`);
       
       const retryCsrfToken = getCookie("csrf-token");

@@ -116,18 +116,9 @@ export default function FormsIndexPage() {
     const fetchAllCounts = async () => {
       if (!user) return;
       
-      const headers: Record<string, string> = {};
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
       // Fetch received count
       try {
-        const resReceived = await authenticatedFetch(`${apiBase}/for-user`, { headers });
+        const resReceived = await authenticatedFetch(`${apiBase}/for-user`);
         if (resReceived.ok) {
           const data = await resReceived.json();
           const formsData = data.success ? data.data : data;
@@ -140,7 +131,7 @@ export default function FormsIndexPage() {
       // Fetch templates count (for managers/CEOs)
       if (isManager) {
         try {
-          const resTemplates = await authenticatedFetch(`${apiBase}/for-manager`, { headers });
+          const resTemplates = await authenticatedFetch(`${apiBase}/for-manager`);
           if (resTemplates.ok) {
             const data = await resTemplates.json();
             let formsData = data.success ? data.data : data;
@@ -165,7 +156,7 @@ export default function FormsIndexPage() {
         
         // Fetch submitted-subtree count
         try {
-          const resSubmitted = await authenticatedFetch(`${apiBase}/submitted-subtree`, { headers });
+          const resSubmitted = await authenticatedFetch(`${apiBase}/submitted-subtree`);
           if (resSubmitted.ok) {
             const data = await resSubmitted.json();
             const formsData = data.success ? data.data : data;
@@ -177,7 +168,7 @@ export default function FormsIndexPage() {
         
         // Fetch scheduled forms count
         try {
-          const resScheduled = await authenticatedFetch(`${apiBase}/scheduled`, { headers });
+          const resScheduled = await authenticatedFetch(`${apiBase}/scheduled`);
           if (resScheduled.ok) {
             const data = await resScheduled.json();
             const formsData = data.success ? data.data : data;
@@ -208,16 +199,7 @@ export default function FormsIndexPage() {
       const fetchScheduledForms = async () => {
         setScheduledFormsLoading(true);
         try {
-          const headers: Record<string, string> = {};
-          if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-          
-          const csrfToken = document.cookie
-            .split('; ')
-            .find(row => row.startsWith('csrf-token='))
-            ?.split('=')[1];
-          if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-          
-          const res = await authenticatedFetch(`${apiBase}/scheduled`, { headers });
+          const res = await authenticatedFetch(`${apiBase}/scheduled`);
           if (!res.ok) throw new Error('Failed to fetch scheduled forms');
           
           const data = await res.json();
@@ -244,35 +226,26 @@ export default function FormsIndexPage() {
       setError(null);
       try {
         let res;
-        const headers: Record<string, string> = {};
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        
-        // Get CSRF token from cookie
-        const csrfToken = document.cookie
-          .split('; ')
-          .find(row => row.startsWith('csrf-token='))
-          ?.split('=')[1];
-        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
         
         if (tab === 'templates' && isManager) {
           // Templates: Forms created by the current user
-          res = await authenticatedFetch(`${apiBase}/for-manager`, { headers });
+          res = await authenticatedFetch(`${apiBase}/for-manager`);
         } else if (tab === 'received' && user) {
           // Received: Forms sent to the user
-          res = await authenticatedFetch(`${apiBase}/for-user`, { headers });
+          res = await authenticatedFetch(`${apiBase}/for-user`);
         } else if (tab === 'submitted-subtree' && isManager) {
           // Submitted Subtree: Forms submitted by employees in manager's subtree
-          res = await authenticatedFetch(`${apiBase}/submitted-subtree`, { headers });
+          res = await authenticatedFetch(`${apiBase}/submitted-subtree`);
         } else if (tab === 'scheduled' && isManager) {
           // Scheduled: Active scheduled forms
-          res = await authenticatedFetch(`${apiBase}/scheduled`, { headers });
+          res = await authenticatedFetch(`${apiBase}/scheduled`);
         } else if (tab === 'templates' && !isManager) {
           // For non-managers, show empty or redirect
           setForms([]);
           setLoading(false);
           return;
         } else {
-          res = await authenticatedFetch(`${apiBase}`, { headers });
+          res = await authenticatedFetch(`${apiBase}`);
         }
         
         if (!res.ok) {
@@ -484,18 +457,8 @@ export default function FormsIndexPage() {
     setSubmissionsVisible(false);
 
     try {
-      const headers: Record<string, string> = {};
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      // Get CSRF token from cookie
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
       console.log('Fetching form from:', `${apiBase}/${id}`);
-      const res = await authenticatedFetch(`${apiBase}/${id}`, { headers });
+      const res = await authenticatedFetch(`${apiBase}/${id}`);
       
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Failed to fetch form details' }));
@@ -559,10 +522,7 @@ export default function FormsIndexPage() {
     const shouldLoadUsers = tab === 'templates' && isManager;
     if (shouldLoadUsers) {
     try {
-        const headers: Record<string, string> = {};
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        
-        const resUsers = await authenticatedFetch(`/api/users`, { headers });
+        const resUsers = await authenticatedFetch(`/api/users`);
       const dataUsers = await resUsers.json();
       if (resUsers.ok && dataUsers.success && dataUsers.data?.users) {
         setUsers(dataUsers.data.users);
@@ -604,17 +564,7 @@ export default function FormsIndexPage() {
     setFormDetailLoading(true);
     setFormDetailError(null);
     try {
-      const headers: Record<string, string> = {};
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      // Get CSRF token from cookie
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
-      const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/submissions`, { headers });
+      const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/submissions`);
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ error: 'Failed to fetch submissions' }));
         throw new Error(errorData.error || errorData.message || `HTTP ${res.status}`);
@@ -643,12 +593,6 @@ export default function FormsIndexPage() {
   const submitAnswers = async () => {
     if (!selectedFormId || !formDetail) return;
     try {
-      // Get CSRF token from cookie
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      
       // Check if we have file uploads
       const hasAttachments = attachmentFiles.some(files => files && files.length > 0);
       
@@ -688,13 +632,9 @@ export default function FormsIndexPage() {
           }
         });
         
-        const headers: Record<string, string> = {};
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-        
+        // authenticatedFetch handles headers automatically (including FormData)
         const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/response`, {
           method: 'POST',
-          headers,
           body: formData,
         });
         
@@ -707,10 +647,6 @@ export default function FormsIndexPage() {
         console.log('Form submitted successfully with attachments:', responseData);
       } else {
         // Use JSON for non-file submissions
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-        
         // Structure the response with question-answer pairs
         const structuredResponse = formDetail.questions?.map((q: Question, i: number) => ({
           questionIndex: i,
@@ -724,9 +660,9 @@ export default function FormsIndexPage() {
         
         console.log('Submitting form response:', structuredResponse);
         
+        // authenticatedFetch handles headers automatically
         const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/response`, {
           method: 'POST',
-          headers,
           body: JSON.stringify({ response: structuredResponse }),
         });
         
@@ -805,16 +741,6 @@ export default function FormsIndexPage() {
     }
     
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      // Get CSRF token from cookie
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
       // Prepare schedule data based on scheduleType
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const scheduleData: any = {
@@ -836,9 +762,9 @@ export default function FormsIndexPage() {
         scheduleData.scheduleType = 'ONCE';
       }
 
+      // authenticatedFetch handles headers automatically
       const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/send`, {
         method: 'POST',
-        headers,
         body: JSON.stringify(scheduleData),
       });
       
@@ -872,11 +798,7 @@ export default function FormsIndexPage() {
       
       // Refresh scheduled forms if on scheduled tab
       if (tab === 'scheduled') {
-        const headers: Record<string, string> = {};
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        const csrfToken = document.cookie.split('; ').find(row => row.startsWith('csrf-token='))?.split('=')[1];
-        if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-        const res = await authenticatedFetch(`${apiBase}/scheduled`, { headers });
+        const res = await authenticatedFetch(`${apiBase}/scheduled`);
         if (res.ok) {
           const data = await res.json();
           setScheduledForms(Array.isArray(data) ? data : []);
@@ -898,18 +820,8 @@ export default function FormsIndexPage() {
 
   const handleToggleSchedule = async (formId: string, isActive: boolean) => {
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
       const res = await authenticatedFetch(`${apiBase}/${formId}/schedule`, {
         method: 'PATCH',
-        headers,
         body: JSON.stringify({ isActive }),
       });
       
@@ -941,19 +853,8 @@ export default function FormsIndexPage() {
   const handleResend = async () => {
     if (!selectedFormId) return;
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-      
-      // Get CSRF token from cookie
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
-      
       const res = await authenticatedFetch(`${apiBase}/${selectedFormId}/resend`, {
         method: 'POST',
-        headers,
         body: JSON.stringify({ recipients: selectedRecipients }),
       });
       

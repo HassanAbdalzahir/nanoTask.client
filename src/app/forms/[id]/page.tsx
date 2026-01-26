@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { authenticatedFetch } from "@/utils/authenticatedFetch";
 
 interface Question {
   label?: string;
@@ -26,7 +27,7 @@ export default function FormDetailPage({ params }: { params: Promise<{ id: strin
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/forms/${id}`);
+        const res = await authenticatedFetch(`/api/forms/${id}`);
         if (!res.ok) throw new Error("Failed to fetch form");
         const data = await res.json();
         setForm(data);

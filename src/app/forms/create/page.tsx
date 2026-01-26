@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useRouter } from "next/navigation";
+import { authenticatedFetch } from "@/utils/authenticatedFetch";
 
 const ANSWER_TYPES = [
   { value: "text", label: "Text" },
@@ -17,7 +18,7 @@ interface Question {
 }
 
 export default function FormCreatePage() {
-  const { user, accessToken } = useAuthStore();
+  const { user } = useAuthStore();
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -86,27 +87,11 @@ export default function FormCreatePage() {
       formData.append("workspaceId", workspaceId);
       formData.append("createdById", userId);
       
-      // Get CSRF token from cookies
-      const csrfToken = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('csrf-token='))
-        ?.split('=')[1];
-      
-      // Prepare headers
-      const headers: Record<string, string> = {};
-      if (accessToken) {
-        headers['Authorization'] = `Bearer ${accessToken}`;
-      }
-      if (csrfToken) {
-        headers['X-CSRF-Token'] = csrfToken;
-      }
-      
       // Send through Next.js API route which will proxy to backend with proper auth
-      const res = await fetch("/api/forms", {
+      // authenticatedFetch handles token refresh automatically
+      const res = await authenticatedFetch("/api/forms", {
         method: "POST",
-        credentials: "include", // Important for cookies
-        headers,
-        body: formData, // Don't set Content-Type for FormData, browser will set it with boundary
+        body: formData, // authenticatedFetch will handle FormData correctly
       });
       
       if (!res.ok) {
