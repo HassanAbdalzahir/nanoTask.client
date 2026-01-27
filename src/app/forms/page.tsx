@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
 import { authenticatedFetch } from "@/utils/authenticatedFetch";
+import FormTable from "@/components/FormTable";
 
 interface Question {
   label?: string;
@@ -98,6 +99,9 @@ export default function FormsIndexPage() {
   const [scheduledForms, setScheduledForms] = useState<any[]>([]);
   const [scheduledFormsLoading, setScheduledFormsLoading] = useState(false);
   const [scheduledFormsCount, setScheduledFormsCount] = useState(0);
+  // For submitted-subtree: track selected user and form template filter
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [formTemplateFilter, setFormTemplateFilter] = useState<string | null>(null);
   const apiBase = '/api/forms';
   const [answers, setAnswers] = useState<(string | number | File | null)[]>([]);
   const [attachmentFiles, setAttachmentFiles] = useState<File[][]>([]); // For storing files per question
@@ -219,6 +223,14 @@ export default function FormsIndexPage() {
       fetchScheduledForms();
     }
   }, [tab, isManager, accessToken, addNotification]);
+
+  // Reset selected user when switching tabs
+  useEffect(() => {
+    if (tab !== 'submitted-subtree') {
+      setSelectedUserId(null);
+      setFormTemplateFilter(null);
+    }
+  }, [tab]);
 
   useEffect(() => {
     const fetchForms = async () => {
@@ -1115,13 +1127,163 @@ export default function FormsIndexPage() {
       )}
 
       {!loading && !error && tab !== 'scheduled' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {forms.length === 0 ? (
-            <div className="text-gray-400 col-span-full text-center py-12">
+        <>
+          {tab === 'submitted-subtree' && isManager ? (
+            // Special UI for submitted-subtree: show users first, then their forms
+            (() => {
+              // Group forms by user
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const formsByUser = new Map<string, { user: any; forms: any[] }>();
+              
+              forms.forEach((form: FormDetail) => {
+                const responderId = form.responder?.id || (form.responder as { _id?: string })?._id;
+                if (!responderId) return;
+                
+                if (!formsByUser.has(responderId)) {
+                  formsByUser.set(responderId, {
+                    user: form.responder!,
+                    forms: []
+                  });
+                }
+                formsByUser.get(responderId)!.forms.push(form);
+              });
+              
+              // Filter by selected user and template
+              let filteredUsers = Array.from(formsByUser.values());
+              if (selectedUserId) {
+                filteredUsers = filteredUsers.filter(u => (u.user.id || u.user._id) === selectedUserId);
+              }
+              if (formTemplateFilter) {
+                filteredUsers = filteredUsers.map(u => ({
+                  ...u,
+                  forms: u.forms.filter((f: FormDetail) => f.id === formTemplateFilter)
+                })).filter(u => u.forms.length > 0);
+              }
+              
+              return (
+                <div className="space-y-6">
+                  {/* Filter Section */}
+                  <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
+                    <div className="flex flex-wrap gap-4 items-center">
+                      <div className="flex-1 min-w-[200px]">
+                        <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                          Filter by Form Template
+                        </label>
+                        <select
+                          value={formTemplateFilter || ''}
+                          onChange={(e) => setFormTemplateFilter(e.target.value || null)}
+                          className="w-full px-4 py-2 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all"
+                        >
+                          <option value="">All Templates</option>
+                          {Array.from(
+                            new Map(forms.map((f: FormDetail) => [f.id, f])).values()
+                          ).map((form: FormDetail) => (
+                            <option key={form.id} value={form.id}>
+                              {form.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {(selectedUserId || formTemplateFilter) && (
+                        <button
+                          onClick={() => {
+                            setSelectedUserId(null);
+                            setFormTemplateFilter(null);
+                          }}
+                          className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition-all font-medium"
+                        >
+                          Clear Filters
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Users List */}
+                  {selectedUserId ? (
+                    // Show forms for selected user
+                    (() => {
+                      const selectedUserData = filteredUsers.find(u => (u.user.id || u.user._id) === selectedUserId);
+                      if (!selectedUserData) return null;
+                      
+                      return (
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-4 mb-4">
+                            <button
+                              onClick={() => setSelectedUserId(null)}
+                              className="px-4 py-2 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
+                            >
+                              ← Back to Users
+                            </button>
+                            <div>
+                              <h2 className="text-2xl font-bold text-white">
+                                {selectedUserData.user.name || selectedUserData.user.email}
+                              </h2>
+                              <p className="text-gray-400">
+                                {selectedUserData.forms.length} form{selectedUserData.forms.length !== 1 ? 's' : ''} submitted
+                              </p>
+                            </div>
+                          </div>
+                          <FormTable
+                            forms={selectedUserData.forms.filter((form: FormDetail) => form && form.id)}
+                            onFormClick={openFormDetail}
+                            tab={tab}
+                          />
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    // Show users list
+                    filteredUsers.length === 0 ? (
+                      <div className="glass-card rounded-2xl border border-purple-500/20 p-12 text-center">
+                        <svg className="w-16 h-16 mx-auto mb-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        <p className="text-lg text-gray-400">No users with submitted forms found.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {filteredUsers.map((userData, index) => {
+                          const userId = userData.user.id || userData.user._id;
+                          return (
+                            <motion.div
+                              key={userId}
+                              initial={{ opacity: 0, y: 20 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: index * 0.05 }}
+                              onClick={() => setSelectedUserId(userId)}
+                              className="glass-card rounded-2xl border border-purple-500/20 p-6 cursor-pointer hover:border-purple-500/50 hover:bg-purple-500/10 transition-all"
+                            >
+                              <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center text-white font-bold text-lg">
+                                  {(userData.user.name || userData.user.email || 'U').charAt(0).toUpperCase()}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h3 className="text-lg font-bold text-white truncate">
+                                    {userData.user.name || userData.user.email}
+                                  </h3>
+                                  <p className="text-sm text-gray-400">
+                                    {userData.forms.length} form{userData.forms.length !== 1 ? 's' : ''} submitted
+                                  </p>
+                                </div>
+                                <svg className="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    )
+                  )}
+                </div>
+              );
+            })()
+          ) : forms.length === 0 ? (
+            <div className="glass-card rounded-2xl border border-purple-500/20 p-12 text-center">
               <svg className="w-16 h-16 mx-auto mb-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <p className="text-lg">No forms found.</p>
+              <p className="text-lg text-gray-400">No forms found.</p>
               {tab === 'templates' && isManager && (
                 <Link href="/forms/create" className="mt-4 inline-block text-purple-600 dark:text-purple-400 hover:underline">
                   Create your first form template
@@ -1129,106 +1291,13 @@ export default function FormsIndexPage() {
               )}
             </div>
           ) : (
-            forms.map((form) => {
-              // Ensure form has required fields
-              if (!form || !form.id) {
-                console.warn('Invalid form data:', form);
-                return null;
-              }
-              
-              // Handle date parsing safely
-              let createdDate = 'Invalid Date';
-              try {
-                if (form.createdAt) {
-                  const date = new Date(form.createdAt);
-                  if (!isNaN(date.getTime())) {
-                    createdDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                  }
-                }
-              } catch (e) {
-                console.warn('Error parsing date:', form.createdAt, e);
-              }
-              
-              // Get question count
-              const questionCount = form.questions?.length || 0;
-              
-              return (
-                <motion.div
-                  key={form.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="group relative border border-gray-300 dark:border-gray-700 rounded-xl p-6 bg-white dark:bg-gray-800 shadow-md hover:shadow-xl transition-all duration-300 hover:border-purple-500/50 dark:hover:border-purple-500/50 overflow-hidden"
-                >
-                  {/* Decorative gradient overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-purple-50/50 dark:from-purple-900/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  
-                  <div className="relative z-10">
-                    {/* Header */}
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex-1">
-                        <h3 className="font-bold text-xl text-gray-900 dark:text-white mb-2 line-clamp-2 group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                          {form.title || 'Untitled Form'}
-                        </h3>
-                        {form.description && (
-                          <p className="text-gray-600 dark:text-gray-400 text-sm line-clamp-2 mb-3">{form.description}</p>
-                        )}
-                      </div>
-                      {tab === 'templates' && (
-                        <Link
-                          href={`/forms/create?id=${form.id}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="ml-2 p-2 text-gray-400 dark:text-gray-500 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors"
-                          title="Edit form template"
-                        >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </Link>
-                      )}
-                    </div>
-                    
-                    {/* Stats */}
-                    <div className="flex items-center gap-4 text-xs text-gray-600 dark:text-gray-400 mb-4">
-                      <div className="flex items-center gap-1">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                        </svg>
-                        {questionCount} question{questionCount !== 1 ? 's' : ''}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        {createdDate}
-                      </div>
-                    </div>
-                    
-                    {/* Actions */}
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          console.log('Opening form with ID:', form.id);
-                          openFormDetail(form.id);
-                        }}
-                        className="flex-1 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-medium px-4 py-2 rounded-lg transition-all transform hover:scale-105 active:scale-95 shadow-md hover:shadow-lg"
-                      >
-                        {tab === 'templates' ? 'Edit' : 'View'}
-                </button>
-                      {tab === 'submitted-subtree' && form.responder && (
-                        <div className="px-3 py-2 bg-gray-100 dark:bg-gray-700/50 rounded-lg text-xs text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                          {form.responder.name || form.responder.email}
-                        </div>
-                      )}
-                    </div>
-              </div>
-                </motion.div>
-              );
-            })
+            <FormTable
+              forms={forms.filter((form) => form && form.id)}
+              onFormClick={openFormDetail}
+              tab={tab}
+            />
           )}
-        </div>
+        </>
       )}
 
       <AnimatePresence>

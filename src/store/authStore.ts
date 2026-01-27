@@ -51,6 +51,12 @@ export const useAuthStore = create<AuthState>()(
         // Clear localStorage tokens
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
+        
+        // Clear sessionStorage return URL
+        if (typeof window !== "undefined") {
+          sessionStorage.removeItem("returnUrl");
+        }
 
         set({
           user: null,
@@ -81,8 +87,21 @@ export const useAuthStore = create<AuthState>()(
         workspace: state.workspace,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
-        isAuthenticated: state.isAuthenticated,
+        isAuthenticated: state.isAuthenticated && state.user !== null && state.accessToken !== null,
       }),
+      // Only rehydrate if we have valid auth data
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          // Validate that we have both user and token
+          if (!state.user || !state.accessToken) {
+            state.isAuthenticated = false;
+            state.user = null;
+            state.workspace = null;
+            state.accessToken = null;
+            state.refreshToken = null;
+          }
+        }
+      },
     }
   )
 );

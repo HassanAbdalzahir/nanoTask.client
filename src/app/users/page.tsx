@@ -11,7 +11,8 @@ import axios from "@/lib/axios";
 import UserList from "@/components/UserList";
 import { initializeSocket } from "@/lib/socket";
 import { UserWithStatus } from "@/types/loginLog";
-import { AttendanceRecord } from "@/types/attendance";
+import { AttendanceRecord, AttendanceStats, AttendanceCurrentStatus } from "@/types/attendance";
+import { Clock, TrendingUp, AlertTriangle, CheckCircle2, X } from "lucide-react";
 
 type UserIdLike = { id?: string; _id?: string; name: string };
 const getId = (u: UserIdLike): string => (u.id && typeof u.id === "string" ? u.id : "") || (u._id && typeof u._id === "string" ? u._id : "") || "";
@@ -32,6 +33,7 @@ export default function UsersPage() {
     user?.role === "CEO" || user?.role === "Manager" || user?.canViewAllAttendance === true;
 
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
+  const [attendanceStats, setAttendanceStats] = useState<AttendanceStats | null>(null);
   const [attendanceIsLoading, setAttendanceIsLoading] = useState(false);
   const [attendanceError, setAttendanceError] = useState("");
   const [attendanceFrom, setAttendanceFrom] = useState(() => {
@@ -43,6 +45,10 @@ export default function UsersPage() {
     return d.toISOString().slice(0, 10);
   });
   const [attendanceUserId, setAttendanceUserId] = useState<string>("");
+  const [userAttendanceStatuses, setUserAttendanceStatuses] = useState<Record<string, AttendanceCurrentStatus>>({});
+  const [selectedUserHistory, setSelectedUserHistory] = useState<{ userId: string; userName: string } | null>(null);
+  const [userHistoryRecords, setUserHistoryRecords] = useState<AttendanceRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const filterUsers = useCallback(() => {
     // Use usersWithStatus if available, otherwise fall back to users
@@ -157,6 +163,44 @@ export default function UsersPage() {
     }
   };
 
+  const fetchUserAttendanceStatuses = useCallback(async () => {
+    if (!canSeeAttendanceTab) return;
+    try {
+      const statuses: Record<string, AttendanceCurrentStatus> = {};
+      const usersToCheck = usersWithStatus.length > 0 ? usersWithStatus : users;
+      
+      await Promise.all(
+        usersToCheck.map(async (u) => {
+          const userId = getId(u);
+          if (!userId) return;
+          
+          try {
+            const res = await axios.get(`/attendance/status?userId=${userId}`);
+            const status = res.data?.data || null;
+            if (status) {
+              statuses[userId] = status;
+            }
+          } catch {
+            // User might not have any attendance records
+            statuses[userId] = {
+              status: "CHECKED_OUT",
+              checkedInAt: null,
+              checkedOutAt: null,
+              workingHours: null,
+              isBreak: false,
+              onBreak: false,
+            };
+          }
+        })
+      );
+      
+      setUserAttendanceStatuses(statuses);
+    } catch (err) {
+      console.error("Failed to fetch attendance statuses:", err);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canSeeAttendanceTab, usersWithStatus, users]);
+
   const fetchAttendance = useCallback(async () => {
     if (!canSeeAttendanceTab) return;
     try {
@@ -189,11 +233,69 @@ export default function UsersPage() {
     }
   }, [canSeeAttendanceTab, attendanceFrom, attendanceTo, attendanceUserId]);
 
+  const fetchAttendanceStats = useCallback(async () => {
+    if (!canSeeAttendanceTab) return;
+    try {
+      const fromDate = attendanceFrom ? new Date(`${attendanceFrom}T00:00:00`) : undefined;
+      const toDate = attendanceTo ? new Date(`${attendanceTo}T23:59:59.999`) : undefined;
+
+      const params: Record<string, string> = {};
+      if (fromDate) params.from = fromDate.toISOString();
+      if (toDate) params.to = toDate.toISOString();
+      if (attendanceUserId) params.userId = attendanceUserId;
+
+      const res = await axios.get("/attendance/stats", { params });
+      const stats = res.data?.data || null;
+      setAttendanceStats(stats);
+    } catch (err: unknown) {
+      console.error("Failed to load attendance stats:", err);
+      setAttendanceStats(null);
+    }
+  }, [canSeeAttendanceTab, attendanceFrom, attendanceTo, attendanceUserId]);
+
   useEffect(() => {
     if (activeTab === "attendance") {
       fetchAttendance();
+      fetchAttendanceStats();
+    } else if (activeTab === "status") {
+      fetchUserAttendanceStatuses();
     }
-  }, [activeTab, fetchAttendance]);
+  }, [activeTab, fetchAttendance, fetchAttendanceStats, fetchUserAttendanceStatuses]);
+
+  const fetchUserHistory = useCallback(async (userId: string) => {
+    if (!selectedUserHistory) return;
+    try {
+      setLoadingHistory(true);
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const params: Record<string, string> = {
+        userId,
+        from: thirtyDaysAgo.toISOString(),
+        limit: "100",
+      };
+
+      const res = await axios.get("/attendance", { params });
+      const records =
+        res.data.data?.records ||
+        res.data.records ||
+        res.data.data ||
+        [];
+
+      setUserHistoryRecords(Array.isArray(records) ? records : []);
+    } catch (err: unknown) {
+      console.error("Failed to load user history:", err);
+      setUserHistoryRecords([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [selectedUserHistory]);
+
+  useEffect(() => {
+    if (selectedUserHistory) {
+      fetchUserHistory(selectedUserHistory.userId);
+    }
+  }, [selectedUserHistory, fetchUserHistory]);
 
   const getRoleCount = (role: string) => {
     if (!users || !Array.isArray(users)) {
@@ -368,7 +470,10 @@ export default function UsersPage() {
                 </div>
                 <div className="flex gap-3">
                   <button
-                    onClick={fetchAttendance}
+                    onClick={() => {
+                      fetchAttendance();
+                      fetchAttendanceStats();
+                    }}
                     className="px-5 py-3 bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl text-white font-semibold glow-purple hover:glow-blue transition-all"
                   >
                     Apply
@@ -387,6 +492,81 @@ export default function UsersPage() {
                 </div>
               </div>
             </div>
+
+            {/* Attendance Statistics Cards */}
+            {attendanceStats && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="glass-card rounded-xl border border-purple-500/20 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Total Hours</p>
+                      <p className="text-2xl font-bold text-white">{attendanceStats.totalHours.toFixed(1)}h</p>
+                    </div>
+                    <Clock className="h-8 w-8 text-purple-400" />
+                  </div>
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                  className="glass-card rounded-xl border border-purple-500/20 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Avg Hours</p>
+                      <p className="text-2xl font-bold text-white">{attendanceStats.averageHours.toFixed(1)}h</p>
+                    </div>
+                    <TrendingUp className="h-8 w-8 text-blue-400" />
+                  </div>
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 }}
+                  className="glass-card rounded-xl border border-purple-500/20 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Sessions</p>
+                      <p className="text-2xl font-bold text-white">{attendanceStats.totalSessions}</p>
+                    </div>
+                    <CheckCircle2 className="h-8 w-8 text-green-400" />
+                  </div>
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3 }}
+                  className="glass-card rounded-xl border border-purple-500/20 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Late Arrivals</p>
+                      <p className="text-2xl font-bold text-white">{attendanceStats.lateArrivals}</p>
+                    </div>
+                    <AlertTriangle className="h-8 w-8 text-yellow-400" />
+                  </div>
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.4 }}
+                  className="glass-card rounded-xl border border-purple-500/20 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-gray-400 mb-1">Early Departures</p>
+                      <p className="text-2xl font-bold text-white">{attendanceStats.earlyDepartures}</p>
+                    </div>
+                    <AlertTriangle className="h-8 w-8 text-orange-400" />
+                  </div>
+                </motion.div>
+              </div>
+            )}
 
             {/* Attendance Table */}
             <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
@@ -416,7 +596,10 @@ export default function UsersPage() {
                       <tr className="text-xs text-gray-400 border-b border-purple-500/20">
                         <th className="py-3 pr-4">User</th>
                         <th className="py-3 pr-4">Role</th>
-                        <th className="py-3 pr-4">Time</th>
+                        <th className="py-3 pr-4">Check In</th>
+                        <th className="py-3 pr-4">Check Out</th>
+                        <th className="py-3 pr-4">Hours</th>
+                        <th className="py-3 pr-4">Status</th>
                         <th className="py-3 pr-4">Location</th>
                       </tr>
                     </thead>
@@ -424,6 +607,7 @@ export default function UsersPage() {
                       {attendanceRecords.map((r) => {
                         const hasCoords = typeof r.latitude === "number" && typeof r.longitude === "number";
                         const mapUrl = hasCoords ? `https://www.google.com/maps?q=${r.latitude},${r.longitude}` : "";
+                        const isCheckedIn = r.status === "CHECKED_IN";
                         return (
                           <tr key={r.id} className="border-b border-purple-500/10">
                             <td className="py-3 pr-4">
@@ -432,11 +616,54 @@ export default function UsersPage() {
                             </td>
                             <td className="py-3 pr-4">{r.user?.role}</td>
                             <td className="py-3 pr-4">
-                              {r.checkedInAt ? new Date(r.checkedInAt).toLocaleString() : "-"}
+                              {r.checkedInAt ? (
+                                <div>
+                                  <div>{new Date(r.checkedInAt).toLocaleDateString()}</div>
+                                  <div className="text-xs text-gray-400">
+                                    {new Date(r.checkedInAt).toLocaleTimeString()}
+                                  </div>
+                                </div>
+                              ) : (
+                                "-"
+                              )}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {r.checkedOutAt ? (
+                                <div>
+                                  <div>{new Date(r.checkedOutAt).toLocaleDateString()}</div>
+                                  <div className="text-xs text-gray-400">
+                                    {new Date(r.checkedOutAt).toLocaleTimeString()}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-gray-500">-</span>
+                              )}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {r.workingHours !== null && r.workingHours !== undefined ? (
+                                <span className="font-semibold">{r.workingHours.toFixed(2)}h</span>
+                              ) : isCheckedIn ? (
+                                <span className="text-gray-500">In progress</span>
+                              ) : (
+                                <span className="text-gray-500">-</span>
+                              )}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {isCheckedIn ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-green-500/20 text-green-400 border border-green-500/30">
+                                  <div className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
+                                  Checked In
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-gray-500/20 text-gray-400 border border-gray-500/30">
+                                  <div className="w-1.5 h-1.5 bg-gray-400 rounded-full" />
+                                  Checked Out
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 pr-4">
                               {r.locationText ? (
-                                <div className="text-gray-300">{r.locationText}</div>
+                                <div className="text-gray-300 text-xs mb-1">{r.locationText}</div>
                               ) : null}
                               {hasCoords ? (
                                 <a
@@ -539,7 +766,11 @@ export default function UsersPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
         >
-          <UserList users={filteredUsers} />
+          <UserList 
+            users={filteredUsers} 
+            attendanceStatuses={userAttendanceStatuses}
+            onViewHistory={(userId, userName) => setSelectedUserHistory({ userId, userName })}
+          />
         </motion.div>
 
         {/* Error Message */}
@@ -556,6 +787,114 @@ export default function UsersPage() {
           )}
         </AnimatePresence>
           </>
+        )}
+
+        {/* User History Modal */}
+        {selectedUserHistory && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setSelectedUserHistory(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card rounded-2xl border border-purple-500/20 p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Check-in History</h2>
+                  <p className="text-sm text-gray-400 mt-1">{selectedUserHistory.userName}</p>
+                </div>
+                <button
+                  onClick={() => setSelectedUserHistory(null)}
+                  className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-400" />
+                </button>
+              </div>
+
+              {loadingHistory ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent" />
+                </div>
+              ) : userHistoryRecords.length === 0 ? (
+                <div className="text-center py-12 text-gray-400">No check-in history found.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="text-xs text-gray-400 border-b border-purple-500/20">
+                        <th className="py-3 pr-4">Date</th>
+                        <th className="py-3 pr-4">Check-in</th>
+                        <th className="py-3 pr-4">Check-out</th>
+                        <th className="py-3 pr-4">Hours</th>
+                        <th className="py-3 pr-4">Status</th>
+                        <th className="py-3 pr-4">Location</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm text-gray-200">
+                      {userHistoryRecords.map((record) => (
+                        <tr
+                          key={record.id}
+                          className="border-b border-purple-500/10 hover:bg-white/5 transition-colors"
+                        >
+                          <td className="py-3 pr-4">
+                            {new Date(record.checkedInAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {new Date(record.checkedInAt).toLocaleTimeString()}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {record.checkedOutAt
+                              ? new Date(record.checkedOutAt).toLocaleTimeString()
+                              : "-"}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {record.workingHours
+                              ? `${record.workingHours.toFixed(2)}h`
+                              : "-"}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {record.status === "CHECKED_IN" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold border border-green-500/50">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Checked In
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-500/20 text-gray-300 text-xs font-semibold border border-gray-500/50">
+                                Checked Out
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 pr-4">
+                            {record.locationText ? (
+                              <span className="text-xs text-gray-400">{record.locationText}</span>
+                            ) : record.latitude && record.longitude ? (
+                              <a
+                                href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs text-purple-400 hover:underline"
+                              >
+                                View on map
+                              </a>
+                            ) : (
+                              <span className="text-xs text-gray-500">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
         )}
       </div>
     </div>

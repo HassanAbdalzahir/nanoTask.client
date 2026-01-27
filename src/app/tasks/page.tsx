@@ -6,41 +6,72 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
 import { Task } from "@/types/task";
 import { getTaskId, SocketTaskEvent } from "@/utils/taskHelpers";
-import { Plus, Filter, Search, RefreshCw, Sparkles, ClipboardList } from "lucide-react";
+import { Plus, Filter, Search, RefreshCw, Sparkles, ClipboardList, LayoutGrid, Table } from "lucide-react";
 import axios from "@/lib/axios";
 import { parseApiError } from "@/utils/apiError";
 import TaskCard from "@/components/TaskCard";
+import TaskTable from "@/components/TaskTable";
 import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
 
 type TaskFilter = "all" | "assigned" | "created" | "subordinates";
 type TaskStatus = "all" | "pending" | "in_progress" | "completed";
+type TaskView = "cards" | "table";
 
 export default function TasksPage() {
   const { user, isAuthenticated } = useAuthStore();
   const { addNotification } = useNotificationStore();
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [isLoading, setIsLoading] = useState(false); // Start with false since we won't load until filter is selected
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<TaskFilter | "">(""); // Empty by default - user must select a filter
+  
+  // Helper to normalize role (handle both "MANAGER" and "Manager" formats)
+  const normalizeRole = (role?: string): string | undefined => {
+    if (!role) return role;
+    if (role === "MANAGER") return "Manager";
+    if (role === "EMPLOYEE") return "Employee";
+    if (role === "CEO") return "CEO";
+    return role;
+  };
+  
+  const normalizedRole = normalizeRole(user?.role);
+  
+  // Set default filter based on user role - Employees should see assigned tasks by default
+  const getDefaultFilter = (userRole?: string): TaskFilter => {
+    const normalized = normalizeRole(userRole);
+    if (normalized === "Employee") {
+      return "assigned";
+    } else if (normalized === "Manager") {
+      return "assigned";
+    } else {
+      return "all";
+    }
+  };
+  const [filter, setFilter] = useState<TaskFilter | "">("");
   const [statusFilter, setStatusFilter] = useState<TaskStatus>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [view, setView] = useState<TaskView>("cards");
 
   const fetchTasks = useCallback(async () => {
-    // Don't fetch if no filter is selected
+    // Don't fetch if no filter is selected or user is not available
     if (!filter || filter.length === 0) {
       setTasks([]);
       setIsLoading(false);
       return;
     }
 
+    if (!user) {
+      console.warn("[TasksPage] Cannot fetch tasks: user not available");
+      return;
+    }
+
+    let endpoint = "";
     try {
       setIsLoading(true);
       setError("");
 
-      let endpoint = "";
       if (filter === "assigned") {
         endpoint = "/tasks/assigned";
       } else if (filter === "created") {
@@ -48,20 +79,70 @@ export default function TasksPage() {
       } else if (filter === "subordinates") {
         endpoint = "/tasks/subordinates";
       } else if (filter === "all") {
-        if (user?.role === "Employee") {
+        if (normalizedRole === "Employee") {
           endpoint = "/tasks/assigned";
-        } else if (user?.role === "Manager") {
+        } else if (normalizedRole === "Manager") {
           endpoint = "/tasks/assigned";
         } else {
           endpoint = "/tasks/subordinates";
         }
       }
 
+      console.log(`[TasksPage] Fetching tasks - Filter: ${filter}, User role: ${user?.role}, Endpoint: ${endpoint}`);
+      
       const response = await axios.get(endpoint);
+      
+      // Debug logging
+      console.log(`[TasksPage] Response status: ${response.status}`);
+      console.log(`[TasksPage] Response data structure:`, {
+        hasData: !!response.data,
+        hasDataData: !!response.data?.data,
+        hasDataDataTasks: !!response.data?.data?.tasks,
+        hasDataTasks: !!response.data?.tasks,
+        isArray: Array.isArray(response.data),
+        dataKeys: Object.keys(response.data || {}),
+        fullResponse: response.data,
+      });
+      
       const tasksData =
         response.data.data?.tasks || response.data.tasks || response.data || [];
+      
+      console.log(`[TasksPage] Parsed tasks data:`, {
+        isArray: Array.isArray(tasksData),
+        length: Array.isArray(tasksData) ? tasksData.length : 'not an array',
+        firstTask: Array.isArray(tasksData) && tasksData.length > 0 ? tasksData[0] : null,
+      });
+      
+      // Analyze tasks by project status
+      if (Array.isArray(tasksData) && tasksData.length > 0) {
+        const tasksWithProjects = tasksData.filter(t => t.projectId || t.project).length;
+        const tasksWithoutProjects = tasksData.filter(t => !t.projectId && !t.project).length;
+        console.log(`[TasksPage] Tasks breakdown: ${tasksWithProjects} with projects, ${tasksWithoutProjects} without projects`);
+        
+        // Log sample tasks
+        const sampleTasks = tasksData.slice(0, 3).map(t => ({
+          id: t.id || t._id,
+          title: t.title?.substring(0, 30),
+          projectId: t.projectId,
+          hasProject: !!(t.project || t.projectId),
+        }));
+        console.log(`[TasksPage] Sample tasks:`, sampleTasks);
+      }
+      
+      if (Array.isArray(tasksData) && tasksData.length === 0) {
+        console.warn(`[TasksPage] No tasks returned from ${endpoint} for user ${user?.id} (${user?.email})`);
+        
+        // If "subordinates" filter returns empty and user is Employee, switch to "assigned"
+        if (filter === "subordinates" && normalizedRole === "Employee") {
+          console.warn(`[TasksPage] Employees cannot see subordinates tasks. Switching to "assigned" filter.`);
+          setFilter("assigned");
+          return; // Will trigger fetchTasks again with new filter
+        }
+      }
+      
       setTasks(Array.isArray(tasksData) ? tasksData : []);
     } catch (err: unknown) {
+      console.error(`[TasksPage] Error fetching tasks from ${endpoint}:`, err);
       const { message } = parseApiError(err);
       const errorMessage = message || "Failed to load tasks";
       setError(errorMessage);
@@ -75,7 +156,7 @@ export default function TasksPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [filter, user?.role, addNotification]);
+  }, [filter, normalizedRole, user?.role, user, addNotification]);
 
   const silentUpdateTasks = useCallback(async () => {
     // Don't update if no filter is selected
@@ -84,6 +165,7 @@ export default function TasksPage() {
     }
 
     try {
+      const currentNormalizedRole = normalizeRole(user?.role);
       let endpoint = "/tasks";
 
       if (filter === "assigned") {
@@ -93,9 +175,9 @@ export default function TasksPage() {
       } else if (filter === "subordinates") {
         endpoint = "/tasks/subordinates";
       } else if (filter === "all") {
-        if (user?.role === "Employee") {
+        if (currentNormalizedRole === "Employee") {
           endpoint = "/tasks/assigned";
-        } else if (user?.role === "Manager") {
+        } else if (currentNormalizedRole === "Manager") {
           endpoint = "/tasks/assigned";
         } else {
           endpoint = "/tasks/subordinates";
@@ -117,6 +199,30 @@ export default function TasksPage() {
       return;
     }
 
+    // Set default filter when user becomes available (if not already set)
+    // Also validate and fix filter if it's invalid for the current user role
+    if (user) {
+      console.log(`[TasksPage] User role: ${user.role}, Current filter: ${filter}`);
+      
+      // If filter is "subordinates" but user is Employee, reset to default
+      if (filter === "subordinates" && normalizedRole === "Employee") {
+        console.warn(`[TasksPage] Invalid filter "subordinates" for Employee, resetting to "assigned"`);
+        const defaultFilter = getDefaultFilter(user.role);
+        setFilter(defaultFilter);
+        return;
+      }
+      
+      // If no filter is set, set default based on role
+      if (!filter) {
+        const defaultFilter = getDefaultFilter(user.role);
+        console.log(`[TasksPage] No filter set, setting default to: ${defaultFilter} for role: ${user.role}`);
+        setFilter(defaultFilter);
+        // Don't fetch yet - let the filter change trigger the fetch
+        return;
+      }
+    }
+
+    // Setup socket connection when user is available
     if (user) {
       const token = localStorage.getItem("accessToken");
       if (token) {
@@ -178,8 +284,11 @@ export default function TasksPage() {
       }
     }
 
-    fetchTasks();
-  }, [isAuthenticated, router, fetchTasks, silentUpdateTasks, user]);
+    // Fetch tasks when both user and filter are available
+    if (user && filter) {
+      fetchTasks();
+    }
+  }, [isAuthenticated, router, fetchTasks, silentUpdateTasks, user, filter]);
 
   const refreshTasks = async () => {
     setIsRefreshing(true);
@@ -210,11 +319,15 @@ export default function TasksPage() {
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase();
       filteredTasks = filteredTasks.filter(
-        (task) =>
-          task.title.toLowerCase().includes(term) ||
-          task.description.toLowerCase().includes(term) ||
-          task.assignedTo?.name?.toLowerCase().includes(term) ||
-          task.createdBy?.name?.toLowerCase().includes(term)
+        (task) => {
+          const titleMatch = task.title.toLowerCase().includes(term);
+          const descMatch = task.description.toLowerCase().includes(term);
+          const assigneeMatch = Array.isArray(task.assignedTo) 
+            ? task.assignedTo.some(user => user.name.toLowerCase().includes(term))
+            : false;
+          const creatorMatch = task.createdBy?.name?.toLowerCase().includes(term) || false;
+          return titleMatch || descMatch || assigneeMatch || creatorMatch;
+        }
       );
     }
 
@@ -282,6 +395,29 @@ export default function TasksPage() {
             </p>
           </div>
           <div className="flex items-center gap-4">
+            {/* View Toggle */}
+            <div className="inline-flex items-center gap-1 glass-card rounded-xl border border-gray-200 dark:border-purple-500/30 p-1">
+              <button
+                onClick={() => setView("cards")}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  view === "cards"
+                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-md"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setView("table")}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                  view === "table"
+                    ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-md"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                <Table className="h-4 w-4" />
+              </button>
+            </div>
             <motion.button
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
@@ -327,13 +463,20 @@ export default function TasksPage() {
                 <select
                   id="filter"
                   value={filter}
-                  onChange={(e) => setFilter(e.target.value as TaskFilter)}
+                  onChange={(e) => {
+                    const newFilter = e.target.value as TaskFilter;
+                    // Prevent employees from selecting "subordinates"
+                    if (newFilter === "subordinates" && normalizedRole === "Employee") {
+                      return;
+                    }
+                    setFilter(newFilter);
+                  }}
                   className="w-full pl-12 pr-4 py-3 bg-white dark:bg-white/10 border-2 border-gray-200 dark:border-purple-500/30 rounded-xl text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-gray-50 dark:hover:bg-white/15"
                 >
                   <option value="" className="bg-gray-800">Select Filter...</option>
                   <option value="assigned" className="bg-gray-800">Assigned to Me</option>
                   <option value="created" className="bg-gray-800">Created by Me</option>
-                  {user?.role !== "Employee" && (
+                  {normalizedRole !== "Employee" && (
                     <option value="subordinates" className="bg-gray-800">Subordinates Tasks</option>
                   )}
                   <option value="all" className="bg-gray-800">All Tasks</option>
@@ -440,7 +583,7 @@ export default function TasksPage() {
           )}
         </AnimatePresence>
 
-        {/* Tasks Grid */}
+        {/* Tasks View */}
         {!isLoading && !error && (
           <AnimatePresence mode="wait">
             {filteredTasks.length === 0 ? (
@@ -479,9 +622,18 @@ export default function TasksPage() {
                   Clear Filters
                 </motion.button>
               </motion.div>
+            ) : view === "table" ? (
+              <motion.div
+                key="table-view"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                <TaskTable tasks={filteredTasks} />
+              </motion.div>
             ) : (
               <motion.div
-                key="tasks"
+                key="cards-view"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}

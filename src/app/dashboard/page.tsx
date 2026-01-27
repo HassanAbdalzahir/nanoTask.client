@@ -22,7 +22,7 @@ import {
   Megaphone,
 } from "lucide-react";
 import axios from "@/lib/axios";
-import TaskCard from "@/components/TaskCard";
+import TaskTable from "@/components/TaskTable";
 import UserList from "@/components/UserList";
 import AssignTaskForm from "@/components/AssignTaskForm";
 import CreateUserForm from "@/components/CreateUserForm";
@@ -46,6 +46,17 @@ export default function DashboardPage() {
   const { user, isAuthenticated } = useAuthStore();
   const { addNotification } = useNotificationStore();
   const router = useRouter();
+  
+  // Helper to normalize role (handle both "MANAGER" and "Manager" formats)
+  const normalizeRole = (role?: string): string | undefined => {
+    if (!role) return role;
+    if (role === "MANAGER") return "Manager";
+    if (role === "EMPLOYEE") return "Employee";
+    if (role === "CEO") return "CEO";
+    return role;
+  };
+  
+  const normalizedRole = normalizeRole(user?.role);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [subordinates, setSubordinates] = useState<User[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -73,11 +84,6 @@ export default function DashboardPage() {
   const [statisticsCustomStartDate, setStatisticsCustomStartDate] = useState("");
   const [statisticsCustomEndDate, setStatisticsCustomEndDate] = useState("");
 
-  const getTaskKey = (task: Task, index: number) => {
-    const id = task.id || task._id;
-    return id || `task-${index}`;
-  };
-
   const fetchDashboardData = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -85,50 +91,103 @@ export default function DashboardPage() {
 
       // Fetch tasks based on user role
       let tasksResponse;
-      if (user?.role === "Employee") {
-        tasksResponse = await axios.get("/tasks/assigned");
-      } else if (user?.role === "Manager") {
-        const [assignedResponse, createdResponse] = await Promise.all([
-          axios.get("/tasks/assigned"),
-          axios.get("/tasks/created"),
-        ]);
+      console.log(`[Dashboard] Fetching tasks for user: ${user?.id} (${user?.email}), role: "${user?.role}" (type: ${typeof user?.role}), normalized: "${normalizedRole}"`);
+      
+      if (normalizedRole === "Employee") {
+        try {
+          tasksResponse = await axios.get("/tasks/assigned");
+          console.log(`[Dashboard] Employee tasks response:`, {
+            status: tasksResponse.status,
+            taskCount: tasksResponse.data.data?.tasks?.length || tasksResponse.data.tasks?.length || 0,
+            hasData: !!tasksResponse.data.data,
+            hasTasks: !!tasksResponse.data.data?.tasks,
+          });
+        } catch (error) {
+          console.error(`[Dashboard] Error fetching assigned tasks for employee:`, error);
+          tasksResponse = { data: { data: { tasks: [] } } };
+        }
+      } else if (normalizedRole === "Manager" ) {
+        try {
+          console.log(`[Dashboard] Fetching tasks for Manager - User role: "${user?.role}", User ID: ${user?.id}`);
+          const [assignedResponse, createdResponse] = await Promise.all([
+            axios.get("/tasks/assigned"),
+            axios.get("/tasks/created"),
+          ]);
 
-        const assignedTasks =
-          assignedResponse.data.data?.tasks ||
-          assignedResponse.data.tasks ||
-          assignedResponse.data ||
-          [];
-        const createdTasks =
-          createdResponse.data.data?.tasks ||
-          createdResponse.data.tasks ||
-          createdResponse.data ||
-          [];
+          console.log(`[Dashboard] Assigned tasks response:`, {
+            status: assignedResponse.status,
+            hasData: !!assignedResponse.data,
+            hasDataData: !!assignedResponse.data?.data,
+            hasTasks: !!assignedResponse.data?.data?.tasks,
+            taskCount: assignedResponse.data?.data?.tasks?.length || assignedResponse.data?.tasks?.length || 0,
+            fullResponse: assignedResponse.data,
+          });
 
-        const allTasks = [...assignedTasks];
-        const assignedTaskIds = new Set(
-          assignedTasks.map((task: Task) => {
-            const id = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
-            return id || "";
-          })
-        );
+          console.log(`[Dashboard] Created tasks response:`, {
+            status: createdResponse.status,
+            hasData: !!createdResponse.data,
+            hasDataData: !!createdResponse.data?.data,
+            hasTasks: !!createdResponse.data?.data?.tasks,
+            taskCount: createdResponse.data?.data?.tasks?.length || createdResponse.data?.tasks?.length || 0,
+            fullResponse: createdResponse.data,
+          });
 
-        createdTasks.forEach((task: Task) => {
-          const taskId = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
-          if (!assignedTaskIds.has(taskId)) {
-            allTasks.push(task);
+          const assignedTasks =
+            assignedResponse.data.data?.tasks ||
+            assignedResponse.data.tasks ||
+            assignedResponse.data ||
+            [];
+          const createdTasks =
+            createdResponse.data.data?.tasks ||
+            createdResponse.data.tasks ||
+            createdResponse.data ||
+            [];
+
+          console.log(`[Dashboard] Parsed assignedTasks: ${assignedTasks.length}, createdTasks: ${createdTasks.length}`);
+
+          const allTasks = [...assignedTasks];
+          const assignedTaskIds = new Set(
+            assignedTasks.map((task: Task) => {
+              const id = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
+              return id || "";
+            })
+          );
+
+          createdTasks.forEach((task: Task) => {
+            const taskId = ("id" in task ? (task as { id: string }).id : undefined) || ("_id" in task ? (task as { _id: string })._id : undefined);
+            if (!assignedTaskIds.has(taskId)) {
+              allTasks.push(task);
+            }
+          });
+
+          tasksResponse = { data: { data: { tasks: allTasks } } };
+          console.log(`[Dashboard] Manager tasks: ${allTasks.length} total`);
+        } catch (error) {
+          console.error(`[Dashboard] Error fetching tasks for manager:`, error);
+          if (error && typeof error === 'object' && 'response' in error) {
+            const errResponse = error.response as { status?: number; data?: unknown };
+            console.error(`[Dashboard] Error response status: ${errResponse.status}, data:`, errResponse.data);
           }
-        });
-
-        tasksResponse = { data: { data: { tasks: allTasks } } };
+          tasksResponse = { data: { data: { tasks: [] } } };
+        }
       } else {
-        tasksResponse = await axios.get("/tasks/subordinates");
+        try {
+          tasksResponse = await axios.get("/tasks/subordinates");
+          console.log(`[Dashboard] CEO/Admin tasks response:`, {
+            status: tasksResponse.status,
+            taskCount: tasksResponse.data.data?.tasks?.length || 0,
+          });
+        } catch (error) {
+          console.error(`[Dashboard] Error fetching subordinates tasks:`, error);
+          tasksResponse = { data: { data: { tasks: [] } } };
+        }
       }
 
       // Fetch subordinates/users
       const subordinatesResponse =
-        user?.role !== "Employee"
+        normalizedRole !== "Employee"
           ? await axios.get(
-              user?.role === "CEO" ? "/users" : "/users/subordinates"
+              (normalizedRole === "CEO" || user?.role === "CEO") ? "/users" : "/users/subordinates"
             )
           : { data: { data: { users: [] } } };
 
@@ -138,12 +197,24 @@ export default function DashboardPage() {
         tasksResponse.data ||
         [];
       const fetchedTasks = Array.isArray(tasksData) ? tasksData : [];
+      
+      console.log(`[Dashboard] Parsed tasks for ${user?.email}:`, {
+        totalTasks: fetchedTasks.length,
+        tasksWithProjects: fetchedTasks.filter(t => t.projectId || t.project).length,
+        tasksWithoutProjects: fetchedTasks.filter(t => !t.projectId && !t.project).length,
+        sampleTasks: fetchedTasks.slice(0, 3).map(t => ({
+          id: t.id || t._id,
+          title: t.title?.substring(0, 30),
+          projectId: t.projectId,
+          hasProject: !!(t.project || t.projectId),
+        })),
+      });
 
       let fetchedSubordinates: User[] = [];
-      if (user?.role === "CEO") {
+      if (normalizedRole === "CEO" || user?.role === "CEO") {
         const usersData = subordinatesResponse.data.data?.users || [];
         fetchedSubordinates = Array.isArray(usersData) ? usersData : [];
-      } else if (user?.role === "Manager") {
+      } else if (normalizedRole === "Manager" ) {
         const subordinatesData =
           subordinatesResponse.data.data?.subordinates || [];
         fetchedSubordinates = Array.isArray(subordinatesData)
@@ -184,19 +255,26 @@ export default function DashboardPage() {
       setTasks(fetchedTasks);
       setSubordinates(fetchedSubordinates);
 
+      // Helper to normalize status
+      const normalizeTaskStatus = (status: string) => status.toLowerCase();
+
       const newStats = {
         totalTasks: fetchedTasks.length,
         pendingTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "pending"
+          (task: Task) => normalizeTaskStatus(task.status) === "pending"
         ).length,
         inProgressTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "in_progress"
+          (task: Task) => normalizeTaskStatus(task.status) === "in_progress"
         ).length,
         completedTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "completed"
+          (task: Task) => normalizeTaskStatus(task.status) === "completed"
         ).length,
         overdueTasks: fetchedTasks.filter(
-          (task: Task) => task.deadline && new Date(task.deadline) < new Date()
+          (task: Task) => {
+            const isCompleted = normalizeTaskStatus(task.status) === "completed";
+            const hasDeadline = task.deadline && new Date(task.deadline) < new Date();
+            return !isCompleted && hasDeadline;
+          }
         ).length,
         subordinatesCount: fetchedSubordinates.length,
       };
@@ -246,14 +324,15 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [user?.role, addNotification]);
+  }, [user?.role, user?.email, user?.id, normalizedRole, addNotification]);
 
   const silentUpdateDashboard = useCallback(async () => {
     try {
+      const currentNormalizedRole = normalizeRole(user?.role);
       let tasksResponse;
-      if (user?.role === "Employee") {
+      if (currentNormalizedRole === "Employee") {
         tasksResponse = await axios.get("/tasks/assigned");
-      } else if (user?.role === "Manager") {
+      } else if (currentNormalizedRole === "Manager" ) {
         const [assignedResponse, createdResponse] = await Promise.all([
           axios.get("/tasks/assigned"),
           axios.get("/tasks/created"),
@@ -305,10 +384,10 @@ export default function DashboardPage() {
       const fetchedTasks = Array.isArray(tasksData) ? tasksData : [];
 
       let fetchedSubordinates: User[] = [];
-      if (user?.role === "CEO") {
+      if (normalizedRole === "CEO" || user?.role === "CEO") {
         const usersData = subordinatesResponse.data.data?.users || [];
         fetchedSubordinates = Array.isArray(usersData) ? usersData : [];
-      } else if (user?.role === "Manager") {
+      } else if (normalizedRole === "Manager" ) {
         const subordinatesData =
           subordinatesResponse.data.data?.subordinates || [];
         fetchedSubordinates = Array.isArray(subordinatesData)
@@ -329,19 +408,26 @@ export default function DashboardPage() {
       setTasks(fetchedTasks);
       setSubordinates(fetchedSubordinates);
 
+      // Helper to normalize status
+      const normalizeTaskStatus = (status: string) => status.toLowerCase();
+
       const newStats = {
         totalTasks: fetchedTasks.length,
         pendingTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "pending"
+          (task: Task) => normalizeTaskStatus(task.status) === "pending"
         ).length,
         inProgressTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "in_progress"
+          (task: Task) => normalizeTaskStatus(task.status) === "in_progress"
         ).length,
         completedTasks: fetchedTasks.filter(
-          (task: Task) => task.status === "completed"
+          (task: Task) => normalizeTaskStatus(task.status) === "completed"
         ).length,
         overdueTasks: fetchedTasks.filter(
-          (task: Task) => task.deadline && new Date(task.deadline) < new Date()
+          (task: Task) => {
+            const isCompleted = normalizeTaskStatus(task.status) === "completed";
+            const hasDeadline = task.deadline && new Date(task.deadline) < new Date();
+            return !isCompleted && hasDeadline;
+          }
         ).length,
         subordinatesCount: fetchedSubordinates.length,
       };
@@ -351,11 +437,18 @@ export default function DashboardPage() {
     } catch {
       // Silent fail - don't show errors for background updates
     }
-  }, [user?.role]);
+  }, [user?.role, normalizedRole]);
 
   useEffect(() => {
+    // Only redirect if we're sure user is not authenticated (avoid race conditions)
     if (!isAuthenticated) {
-      router.push("/login");
+      // Check if we're already on login/register page to avoid redirect loops
+      if (typeof window !== "undefined") {
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/login" && currentPath !== "/register" && currentPath !== "/") {
+          router.push("/login");
+        }
+      }
       return;
     }
 
@@ -775,29 +868,26 @@ export default function DashboardPage() {
                   className="space-y-6"
                 >
                   <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
-                      Recent Tasks
-                    </h3>
+                    <div className="flex items-center justify-between mb-6">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                        Recent Tasks
+                      </h3>
+                      {tasks.length > 10 && (
+                        <Link
+                          href="/tasks"
+                          className="text-sm text-purple-400 hover:text-purple-300 font-semibold transition-colors"
+                        >
+                          View More →
+                        </Link>
+                      )}
+                    </div>
                     {tasks.length === 0 ? (
                       <div className="text-center py-12">
                         <ClipboardList className="h-16 w-16 text-gray-600 mx-auto mb-4 opacity-50" />
                         <p className="text-gray-600 dark:text-gray-400">No tasks found.</p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {tasks.slice(0, 6).map((task, index) => {
-                          return (
-                          <motion.div
-                            key={getTaskKey(task, index)}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: index * 0.1 }}
-                          >
-                            <TaskCard task={task} />
-                          </motion.div>
-                          );
-                        })}
-                      </div>
+                      <TaskTable tasks={tasks.slice(0, 10)} />
                     )}
                   </div>
                   {projects.length > 0 && (
@@ -879,7 +969,7 @@ export default function DashboardPage() {
                       onClick={() => router.push("/tasks")}
                       className="text-sm text-purple-400 hover:text-purple-300 font-semibold transition-colors"
                     >
-                      View All →
+                      View More →
                     </motion.button>
                   </div>
                   {tasks.length === 0 ? (
@@ -888,18 +978,7 @@ export default function DashboardPage() {
                       <p className="text-gray-400">No tasks found.</p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {tasks.map((task, index) => (
-                        <motion.div
-                          key={getTaskKey(task, index)}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.05 }}
-                        >
-                          <TaskCard task={task} />
-                        </motion.div>
-                      ))}
-                    </div>
+                    <TaskTable tasks={tasks.slice(0, 10)} />
                   )}
                 </motion.div>
               )}

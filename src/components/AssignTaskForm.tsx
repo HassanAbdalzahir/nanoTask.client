@@ -94,43 +94,32 @@ export default function AssignTaskForm({
         delete requestData.deadline;
       }
 
-      // Validate and normalize assignedTo
-      if (data.assignedTo) {
-        const trimmedId = data.assignedTo.trim();
-        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        
-        if (uuidRegex.test(trimmedId)) {
-          requestData.assignedTo = trimmedId;
-        } else {
-          // If it's not a UUID, try to find the user and get their ID
-          const selectedUser = subordinates.find(
-            (u) => {
-              const userId = getUserId(u);
-              const displayText = `${u.name} (${u.role})`;
-              return userId === trimmedId || displayText === trimmedId;
-            }
-          );
-          
-          if (selectedUser) {
-            const userId = getUserId(selectedUser);
-            if (userId && uuidRegex.test(userId)) {
-              requestData.assignedTo = userId;
-            } else {
-              throw new Error("Selected user has an invalid ID format");
-            }
-          } else {
-            throw new Error(`Invalid user selected: "${trimmedId}". Please select a user from the dropdown.`);
-          }
-        }
+      // Validate and normalize assignedToIds (convert from assignedTo if needed)
+      // Convert single assignedTo value to array format
+      let assignedToIds: string[] = [];
+      
+      if (data.assignedToIds && Array.isArray(data.assignedToIds) && data.assignedToIds.length > 0) {
+        // Use assignedToIds if provided as array
+        assignedToIds = data.assignedToIds;
+      } else if (data.assignedToIds && typeof data.assignedToIds === 'string') {
+        // Handle case where it's a single string value
+        assignedToIds = [data.assignedToIds];
+      }
+
+      // Validate that we have at least one assignee
+      if (assignedToIds.length === 0) {
+        throw new Error("Please select at least one assignee for this task.");
       }
 
       // Always send multipart/form-data (supports attachments + projectId)
       const form = new FormData();
       form.append("title", requestData.title);
       form.append("description", requestData.description);
-      form.append("assignedTo", requestData.assignedTo);
+      // Send assignedToIds as JSON array string (FormData doesn't support arrays directly)
+      form.append("assignedToIds", JSON.stringify(assignedToIds));
       if (requestData.deadline) form.append("deadline", requestData.deadline);
       if (requestData.projectId) form.append("projectId", requestData.projectId);
+      if (requestData.currentPhaseId) form.append("currentPhaseId", requestData.currentPhaseId);
       attachments.forEach((file) => form.append("attachments", file));
 
       const response = await axios.post("/tasks", form, {
@@ -255,21 +244,22 @@ export default function AssignTaskForm({
           <div className="relative group">
             <User className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-purple-400 group-focus-within:text-purple-300 transition-colors z-10" />
             <select
-              {...register("assignedTo", {
+              {...register("assignedToIds", {
                 required: "Please select a user",
                 validate: (value) => {
-                  if (!value || value.trim() === "") {
+                  if (!value || (typeof value === 'string' && value.trim() === "")) {
                     return "Please select a user";
                   }
                   // Ensure it's a UUID format
                   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                  if (!uuidRegex.test(value.trim())) {
+                  const stringValue = Array.isArray(value) ? value[0] : String(value);
+                  if (!uuidRegex.test(stringValue.trim())) {
                     return "Invalid user selected. Please select from the dropdown.";
                   }
                   return true;
                 },
               })}
-              id="assignedTo"
+              id="assignedToIds"
               className="w-full pl-12 pr-4 py-3 bg-white/10 border-2 border-purple-500/30 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/60 transition-all backdrop-blur-sm hover:bg-white/15 text-base"
             >
               <option key="empty-assigned" value="" className="bg-gray-800">Select a user</option>
@@ -293,14 +283,14 @@ export default function AssignTaskForm({
               })}
             </select>
           </div>
-          {errors.assignedTo && (
+          {errors.assignedToIds && (
             <motion.p
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               className="mt-2 text-sm text-red-400 flex items-center gap-2 font-medium"
             >
               <span>⚠</span>
-              {errors.assignedTo.message}
+              {errors.assignedToIds.message}
             </motion.p>
           )}
         </div>

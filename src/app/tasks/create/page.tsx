@@ -57,7 +57,13 @@ export default function CreateTaskPage() {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      router.push("/login");
+      // Check if we're already on login/register page to avoid redirect loops
+      if (typeof window !== "undefined") {
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/login" && currentPath !== "/register") {
+          router.push("/login");
+        }
+      }
       return;
     }
 

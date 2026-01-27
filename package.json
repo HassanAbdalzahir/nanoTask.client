@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
+    "build:errors-only": "./scripts/build-errors-only.sh",
     "start": "next start",
     "lint": "next lint",
     "docker:build": "docker-compose build frontend",

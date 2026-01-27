@@ -28,13 +28,16 @@ export default function LoginPage() {
   } = useForm<LoginRequest>();
 
   useEffect(() => {
+    // Only redirect if authenticated and not already on target page
     if (isAuthenticated) {
+      const currentPath = window.location.pathname;
       // Check for return URL and redirect back
       const returnUrl = sessionStorage.getItem("returnUrl");
-      if (returnUrl && returnUrl !== "/login") {
+      if (returnUrl && returnUrl !== "/login" && returnUrl !== currentPath) {
         sessionStorage.removeItem("returnUrl");
         router.push(returnUrl);
-      } else {
+      } else if (currentPath === "/login") {
+        // Only redirect to dashboard if we're still on login page
         router.push("/dashboard");
       }
     }

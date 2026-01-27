@@ -16,6 +16,8 @@ import {
   Shield,
   Globe,
   Monitor,
+  Eye,
+  X,
 } from "lucide-react";
 import axios from "@/lib/axios";
 import { parseApiError } from "@/utils/apiError";
@@ -39,6 +41,8 @@ export default function LoginLogsPage() {
     userId: "",
     success: "",
   });
+  const [selectedLog, setSelectedLog] = useState<LoginLog | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     if (user?.role === "CEO") {
@@ -124,6 +128,11 @@ export default function LoginLogsPage() {
 
   const handlePageChange = (newOffset: number) => {
     setPagination((prev) => ({ ...prev, offset: newOffset }));
+  };
+
+  const handleViewDetails = (log: LoginLog) => {
+    setSelectedLog(log);
+    setShowDetails(true);
   };
 
   if (!isAuthenticated) {
@@ -300,6 +309,9 @@ export default function LoginLogsPage() {
                       <th className="px-6 py-4 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">
                         Timestamp
                       </th>
+                      <th className="px-6 py-4 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-purple-500/10">
@@ -309,7 +321,8 @@ export default function LoginLogsPage() {
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: index * 0.05 }}
-                        className="hover:bg-white/5 transition-colors"
+                        className="hover:bg-white/5 transition-colors cursor-pointer"
+                        onClick={() => handleViewDetails(log)}
                       >
                         <td className="px-6 py-4 whitespace-nowrap">
                           {log.success ? (
@@ -355,6 +368,18 @@ export default function LoginLogsPage() {
                             {format(new Date(log.createdAt), "MMM dd, yyyy HH:mm:ss")}
                           </div>
                         </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleViewDetails(log);
+                            }}
+                            className="px-3 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 rounded-lg text-purple-400 text-xs font-semibold transition-colors flex items-center gap-1"
+                          >
+                            <Eye className="h-3 w-3" />
+                            View
+                          </button>
+                        </td>
                       </motion.tr>
                     ))}
                   </tbody>
@@ -390,6 +415,111 @@ export default function LoginLogsPage() {
           </motion.div>
         )}
       </div>
+
+      {/* Details Modal */}
+      <AnimatePresence>
+        {showDetails && selectedLog && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setShowDetails(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-card rounded-2xl border border-purple-500/20 p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold text-white">Login Log Details</h2>
+                <button
+                  onClick={() => setShowDetails(false)}
+                  className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-400" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">Status</label>
+                  {selectedLog.success ? (
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-green-500/20 text-green-300 border border-green-500/50">
+                      <CheckCircle className="h-4 w-4" />
+                      Success
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-red-500/20 text-red-300 border border-red-500/50">
+                      <XCircle className="h-4 w-4" />
+                      Failed
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">User</label>
+                  {selectedLog.user ? (
+                    <div>
+                      <p className="text-white font-semibold">{selectedLog.user.name}</p>
+                      <p className="text-sm text-gray-400">{selectedLog.user.email}</p>
+                    </div>
+                  ) : (
+                    <p className="text-white">{selectedLog.email}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">Email</label>
+                  <p className="text-white">{selectedLog.email}</p>
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">IP Address</label>
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-purple-400" />
+                    <p className="text-white font-mono">{selectedLog.ipAddress || "N/A"}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">User Agent</label>
+                  <div className="flex items-center gap-2">
+                    <Monitor className="h-4 w-4 text-purple-400" />
+                    <p className="text-white break-all">{selectedLog.userAgent || "N/A"}</p>
+                  </div>
+                </div>
+
+                {selectedLog.failureReason && (
+                  <div>
+                    <label className="text-xs text-gray-400 mb-1 block">Failure Reason</label>
+                    <div className="glass-card rounded-xl border border-red-500/20 p-4 bg-red-500/10">
+                      <p className="text-red-300">{selectedLog.failureReason}</p>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs text-gray-400 mb-1 block">Timestamp</label>
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-purple-400" />
+                    <p className="text-white">{format(new Date(selectedLog.createdAt), "PPpp")}</p>
+                  </div>
+                </div>
+
+                {selectedLog.user && (
+                  <div>
+                    <label className="text-xs text-gray-400 mb-1 block">User ID</label>
+                    <p className="text-white font-mono text-sm">{selectedLog.user.id || selectedLog.userId || "N/A"}</p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

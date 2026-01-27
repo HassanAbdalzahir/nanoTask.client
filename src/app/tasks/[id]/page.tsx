@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuthStore } from "@/store/authStore";
-import { Task } from "@/types/task";
+import { Task, SubTask } from "@/types/task";
 import { getTaskId, SocketTaskEvent } from "@/utils/taskHelpers";
 import { getCommentId } from "@/utils/commentHelpers";
 import { getUserId } from "@/utils/userHelpers";
@@ -21,6 +21,7 @@ import {
   Sparkles,
   X,
   FileText,
+  Layers,
 } from "lucide-react";
 import { format } from "date-fns";
 import axios from "@/lib/axios";
@@ -28,6 +29,8 @@ import { parseApiError } from "@/utils/apiError";
 import { useNotificationStore } from "@/store/notificationStore";
 import { initializeSocket } from "@/lib/socket";
 import TaskAttachments from "@/components/TaskAttachments";
+import SubTaskList from "@/components/SubTaskList";
+import TaskHistory from "@/components/TaskHistory";
 
 interface TaskDetailPageProps {
   params: Promise<{
@@ -47,6 +50,13 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isAddingComment, setIsAddingComment] = useState(false);
   const [taskId, setTaskId] = useState<string>("");
+  const [, setTaskCompletionPercentage] = useState(0);
+  
+  // Use ref to store latest addNotification to avoid dependency array issues
+  const addNotificationRef = useRef(addNotification);
+  useEffect(() => {
+    addNotificationRef.current = addNotification;
+  }, [addNotification]);
 
   const fetchTask = useCallback(async () => {
     if (!taskId) return;
@@ -55,12 +65,25 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
       setIsLoading(true);
       setError("");
       const response = await axios.get(`/tasks/${taskId}`);
-      setTask(response.data.data.task);
+      const fetchedTask = response.data.data.task;
+      setTask(fetchedTask);
+      
+      // Fetch subtasks and completion percentage
+      try {
+        const subtasksResponse = await axios.get(`/tasks/${taskId}/subtasks`);
+        const subtasks = subtasksResponse.data.data?.subtasks || [];
+        const completionPercentage = subtasksResponse.data.data?.taskCompletionPercentage || 0;
+        setTask({ ...fetchedTask, subtasks, taskCompletionPercentage: completionPercentage });
+        setTaskCompletionPercentage(completionPercentage);
+      } catch (err) {
+        // Subtasks might not exist yet, that's okay
+        console.log("No subtasks found or error fetching:", err);
+      }
     } catch (err: unknown) {
       const { message } = parseApiError(err);
       const errorMessage = message || "Failed to load task details";
       setError(errorMessage);
-      addNotification({
+      addNotificationRef.current({
         type: "error",
         title: "Failed to Load Task",
         message: errorMessage,
@@ -69,7 +92,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [taskId, addNotification]);
+  }, [taskId]);
 
   useEffect(() => {
     const getParams = async () => {
@@ -97,13 +120,17 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         socket.on("task:status_changed", (data: SocketTaskEvent) => {
           const currentTaskId = taskId;
           if (data.data.taskId === currentTaskId && data.data.task) {
-            setTask(data.data.task);
-            addNotification({
-              type: "info",
-              title: "Status Updated",
-              message: `Task status changed to ${getStatusText(data.data.task.status)}`,
-              duration: 3000,
-            });
+            const updatedTask = data.data.task;
+            setTask(updatedTask);
+            // Defer notification outside of render
+            setTimeout(() => {
+              addNotificationRef.current({
+                type: "info",
+                title: "Status Updated",
+                message: `Task status changed to ${getStatusText(updatedTask.status)}`,
+                duration: 3000,
+              });
+            }, 0);
           }
         });
 
@@ -117,11 +144,29 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           }
         });
 
-        // Listen for general task updates
+        // Listen for general task updates (including phase changes)
         socket.on("task:updated", (data: SocketTaskEvent) => {
           const currentTaskId = taskId;
           if (data.data.taskId === currentTaskId && data.data.task) {
-            setTask(data.data.task);
+            const updatedTask = data.data.task;
+            // Check if phase changed before updating
+            setTask((prevTask) => {
+              // Store phase change info for notification outside of render
+              if (prevTask && prevTask.currentPhaseId !== updatedTask.currentPhaseId) {
+                const oldPhase = prevTask.currentPhase?.name || "previous phase";
+                const newPhase = updatedTask.currentPhase?.name || "new phase";
+                // Defer notification outside of render cycle
+                setTimeout(() => {
+                  addNotificationRef.current({
+                    type: "info",
+                    title: "Phase Updated",
+                    message: `Task phase changed from "${oldPhase}" to "${newPhase}"`,
+                    duration: 3000,
+                  });
+                }, 0);
+              }
+              return updatedTask;
+            });
           }
         });
 
@@ -133,7 +178,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
         };
       }
     }
-  }, [isAuthenticated, router, taskId, fetchTask, addNotification]);
+  }, [isAuthenticated, router, taskId, fetchTask]);
 
   const updateTaskStatus = async (
     status: "pending" | "in_progress" | "completed"
@@ -298,22 +343,66 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           <motion.button
             whileHover={{ scale: 1.05, y: -2 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => router.push("/tasks")}
+            onClick={() => router.back()}
             className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-600 to-blue-600 rounded-xl text-white font-semibold glow-purple hover:glow-blue transition-all"
           >
             <ArrowLeft className="h-5 w-5" />
-            Back to Tasks
+            Back
           </motion.button>
         </motion.div>
       </div>
     );
   }
 
-  const isOverdue = task.deadline && new Date(task.deadline) < new Date();
-  const assignedToId = ("id" in task.assignedTo ? task.assignedTo.id : undefined) || ("_id" in task.assignedTo ? task.assignedTo._id : undefined);
+  const isCompleted = normalizeStatus(task.status) === "completed";
+  const isOverdue = !isCompleted && task.deadline && new Date(task.deadline) < new Date();
+  
+  // Handle multi-assignment: check if current user is in assignees
   const userId = user ? getUserId(user) : undefined;
-  const canUpdateStatus = assignedToId === userId || user?.role === "CEO";
+  let isAssignedToCurrentUser = false;
+  
+  // Check new format: assignees array
+  if (task.assignees && Array.isArray(task.assignees) && userId) {
+    isAssignedToCurrentUser = task.assignees.some(
+      (assignee) => assignee.userId === userId || assignee.user?.id === userId
+    );
+  }
+  // Check assignees array (new format)
+  if (task.assignees && Array.isArray(task.assignees) && userId) {
+    isAssignedToCurrentUser = task.assignees.some(
+      (assignee: { user?: { id?: string; _id?: string }; id?: string; _id?: string }) => {
+        const user = assignee.user || assignee;
+        return user?.id === userId || user?._id === userId;
+      }
+    );
+  }
+  // Check old format: assignedTo (single or array)
+  else if (task.assignedTo && userId && !isAssignedToCurrentUser) {
+    if (Array.isArray(task.assignedTo)) {
+      isAssignedToCurrentUser = task.assignedTo.some(
+        (user) => (user as { id?: string; _id?: string }).id === userId || (user as { id?: string; _id?: string })._id === userId
+      );
+    } else if (typeof task.assignedTo === "object" && task.assignedTo !== null) {
+      const assignedTo = task.assignedTo as { id?: string; _id?: string };
+      isAssignedToCurrentUser = 
+        assignedTo.id === userId || 
+        assignedTo._id === userId;
+    }
+  }
+  
+  const canUpdateStatus = isAssignedToCurrentUser || user?.role === "CEO";
   const canAddComments = true; // All authenticated users can comment
+  const canEditSubtasks = isAssignedToCurrentUser || task.createdBy?.id === userId || user?.role === "CEO";
+  
+  const handleSubTasksChange = (updatedSubtasks: SubTask[], completionPercentage: number) => {
+    setTask({ ...task, subtasks: updatedSubtasks, taskCompletionPercentage: completionPercentage });
+    setTaskCompletionPercentage(completionPercentage);
+    // Refetch task to get updated phase (phase updates automatically on backend)
+    // Small delay to allow backend to process phase update
+    setTimeout(() => {
+      fetchTask();
+    }, 500);
+  };
 
   return (
     <div className="min-h-screen cosmic-gradient pb-12">
@@ -334,11 +423,11 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           <motion.button
             whileHover={{ scale: 1.05, x: -5 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => router.push("/tasks")}
+            onClick={() => router.back()}
             className="inline-flex items-center gap-2 px-4 py-2 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
           >
             <ArrowLeft className="h-5 w-5" />
-            Back to Tasks
+            Back
           </motion.button>
         </motion.div>
 
@@ -393,7 +482,27 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                 <div>
                   <p className="text-xs text-gray-500 mb-1">Assigned to</p>
                   <p className="font-semibold text-white">
-                    {task.assignedTo?.name || "Unassigned"}
+                    {(() => {
+                      // Handle assignees array (new format)
+                      if (task.assignees && Array.isArray(task.assignees) && task.assignees.length > 0) {
+                        const assignedUsers = task.assignees.map((a: { user?: { name?: string }; name?: string }) => a.user || a).filter(Boolean);
+                        if (assignedUsers.length === 1) {
+                          return (assignedUsers[0] as { name?: string }).name || "Assigned";
+                        }
+                        return `${assignedUsers.length} assignees`;
+                      }
+                      // Handle old format: assignedTo (single or array)
+                      if (Array.isArray(task.assignedTo) && task.assignedTo.length > 0) {
+                        if (task.assignedTo.length === 1) {
+                          return ((task.assignedTo[0] as { name?: string }).name) || "Assigned";
+                        }
+                        return `${task.assignedTo.length} assignees`;
+                      }
+                      if (task.assignedTo && typeof task.assignedTo === "object") {
+                        return ((task.assignedTo as { name?: string }).name) || "Assigned";
+                      }
+                      return "Unassigned";
+                    })()}
                   </p>
                 </div>
               </div>
@@ -460,6 +569,37 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                   </p>
                 </div>
               </div>
+
+              {task.currentPhase && (
+                <div className="flex items-center gap-3 text-gray-300">
+                  <div 
+                    className="p-2 rounded-lg border"
+                    style={{
+                      backgroundColor: `${task.currentPhase.color}20`,
+                      borderColor: `${task.currentPhase.color}40`,
+                    }}
+                  >
+                    <Layers className="h-5 w-5" style={{ color: task.currentPhase.color }} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 mb-1">Phase</p>
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: task.currentPhase.color }}
+                      />
+                      <p className="font-semibold text-white">
+                        {task.currentPhase.name}
+                      </p>
+                    </div>
+                    {task.currentPhase.description && (
+                      <p className="text-xs text-gray-400 mt-1">
+                        {task.currentPhase.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Status Update Section */}
@@ -518,6 +658,22 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           </div>
         </motion.div>
 
+        {/* Subtasks Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.15 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-8"
+        >
+          <SubTaskList
+            taskId={taskId}
+            subtasks={task.subtasks || []}
+            onSubTasksChange={handleSubTasksChange}
+            canEdit={canEditSubtasks}
+            taskCurrentPhaseId={task.currentPhaseId}
+          />
+        </motion.div>
+
         {/* Task Attachments */}
         {task.attachments && task.attachments.length > 0 && (
           <motion.div
@@ -531,11 +687,21 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           </motion.div>
         )}
 
-        {/* Comments Section */}
+        {/* Task History Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
+          className="glass-card rounded-2xl border border-purple-500/20 p-8"
+        >
+          <TaskHistory taskId={taskId} />
+        </motion.div>
+
+        {/* Comments Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.25 }}
           className="glass-card rounded-2xl border border-purple-500/20 p-8"
         >
           <div className="flex items-center gap-3 mb-6">
@@ -543,7 +709,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
               <MessageSquare className="h-5 w-5 text-purple-400" />
             </div>
             <h3 className="text-xl font-bold text-white">
-              Comments <span className="text-purple-400">({task.comments.length})</span>
+              Comments <span className="text-purple-400">({task.comments?.length || 0})</span>
             </h3>
           </div>
 
@@ -600,7 +766,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
           {/* Comments List */}
           <div className="space-y-4">
             <AnimatePresence mode="wait">
-              {task.comments.length === 0 ? (
+              {!task.comments || task.comments.length === 0 ? (
                 <motion.div
                   key="empty"
                   initial={{ opacity: 0 }}
@@ -612,7 +778,7 @@ export default function TaskDetailPage({ params }: TaskDetailPageProps) {
                   <p className="text-gray-400">No comments yet. Be the first to comment!</p>
                 </motion.div>
               ) : (
-                task.comments.map((comment, index) => {
+                (task.comments || []).map((comment, index) => {
                   const commentId = getCommentId(comment);
                   // Backend returns 'user' relation, but we support both 'user' and 'createdBy' for compatibility
                   const commentAuthor = comment.user || comment.createdBy;

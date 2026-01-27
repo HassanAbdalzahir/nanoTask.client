@@ -2,18 +2,21 @@
 
 import { User } from "@/types/user";
 import { UserWithStatus } from "@/types/loginLog";
+import { AttendanceCurrentStatus } from "@/types/attendance";
 import { getUserId } from "@/utils/userHelpers";
 import { motion } from "framer-motion";
-import { Crown, Users, User as UserIcon, Circle, Clock } from "lucide-react";
+import { Crown, Users, User as UserIcon, Circle, Clock, History, LogIn, LogOut } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 
 interface UserListProps {
   users: (User | UserWithStatus)[];
+  attendanceStatuses?: Record<string, AttendanceCurrentStatus>;
+  onViewHistory?: (userId: string, userName: string) => void;
 }
 
-export default function UserList({ users }: UserListProps) {
+export default function UserList({ users, attendanceStatuses = {}, onViewHistory }: UserListProps) {
   const router = useRouter();
   const { user: currentUser } = useAuthStore();
 
@@ -116,8 +119,16 @@ export default function UserList({ users }: UserListProps) {
                 Status
               </th>
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                Attendance
+              </th>
+              <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Last Login
               </th>
+              {onViewHistory && (
+                <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                  Actions
+                </th>
+              )}
               <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Join Date
               </th>
@@ -213,6 +224,30 @@ export default function UserList({ users }: UserListProps) {
                     <span className="text-gray-500">-</span>
                   )}
                 </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                  {attendanceStatuses[userId] ? (
+                    <div className="flex flex-col gap-1">
+                      {attendanceStatuses[userId].status === "CHECKED_IN" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold border border-green-500/50 w-fit">
+                          <LogIn className="h-3 w-3" />
+                          Checked In
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-500/20 text-gray-300 text-xs font-semibold border border-gray-500/50 w-fit">
+                          <LogOut className="h-3 w-3" />
+                          Checked Out
+                        </span>
+                      )}
+                      {attendanceStatuses[userId].checkedInAt && (
+                        <span className="text-xs text-gray-400">
+                          Since {new Date(attendanceStatuses[userId].checkedInAt).toLocaleTimeString()}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-gray-500">-</span>
+                  )}
+                </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
                   {"lastSeen" in user && user.lastSeen ? (
                     <div className="flex items-center gap-1">
@@ -228,6 +263,20 @@ export default function UserList({ users }: UserListProps) {
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400">
                   {("createdAt" in user && user.createdAt) ? new Date(user.createdAt).toLocaleDateString() : "N/A"}
                 </td>
+                {onViewHistory && (
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onViewHistory(userId, user.name);
+                      }}
+                      className="px-3 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 rounded-lg text-purple-400 text-xs font-semibold transition-colors flex items-center gap-1"
+                    >
+                      <History className="h-3 w-3" />
+                      History
+                    </button>
+                  </td>
+                )}
               </motion.tr>
               );
             })}
@@ -312,9 +361,36 @@ export default function UserList({ users }: UserListProps) {
                         <span>Last seen {formatDistanceToNow(new Date(user.lastSeen), { addSuffix: true })}</span>
                       </div>
                     )}
+                    {attendanceStatuses[userId] && (
+                      <div className="flex items-center gap-1 text-xs">
+                        {attendanceStatuses[userId].status === "CHECKED_IN" ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-green-500/20 text-green-300 text-xs font-semibold border border-green-500/50">
+                            <LogIn className="h-3 w-3" />
+                            Checked In
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-500/20 text-gray-300 text-xs font-semibold border border-gray-500/50">
+                            <LogOut className="h-3 w-3" />
+                            Checked Out
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="text-xs text-gray-500">
                       Joined {("createdAt" in user && user.createdAt) ? new Date(user.createdAt).toLocaleDateString() : "N/A"}
                     </div>
+                    {onViewHistory && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onViewHistory(userId, user.name);
+                        }}
+                        className="mt-2 px-3 py-1.5 bg-purple-500/20 hover:bg-purple-500/30 rounded-lg text-purple-400 text-xs font-semibold transition-colors flex items-center gap-1 w-full justify-center"
+                      >
+                        <History className="h-3 w-3" />
+                        View History
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

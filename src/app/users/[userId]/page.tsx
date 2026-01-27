@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { useNotificationStore } from "@/store/notificationStore";
 import { UserStatistics, TimeRangeOption } from "@/types/statistics";
 import type { User } from "@/types/user";
+import { AttendanceRecord, AttendanceCurrentStatus } from "@/types/attendance";
 import {
   ArrowLeft,
   Clock,
@@ -17,8 +18,13 @@ import {
   Calendar,
   Sparkles,
   BarChart3,
+  LogIn,
+  LogOut,
+  History,
+  X,
 } from "lucide-react";
 import { parseApiError } from "@/utils/apiError";
+import { AnimatePresence } from "framer-motion";
 
 export default function UserProfilePage() {
   const { isAuthenticated, user: currentUser } = useAuthStore();
@@ -114,6 +120,10 @@ export default function UserProfilePage() {
   const [timeRange, setTimeRange] = useState<TimeRangeOption>("30d");
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
+  const [attendanceStatus, setAttendanceStatus] = useState<AttendanceCurrentStatus | null>(null);
+  const [attendanceHistory, setAttendanceHistory] = useState<AttendanceRecord[]>([]);
+  const [loadingAttendance, setLoadingAttendance] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
 
   const getDateRange = (range: TimeRangeOption) => {
     const endDate = new Date();
@@ -171,6 +181,53 @@ export default function UserProfilePage() {
     }
   };
 
+  const fetchAttendanceStatus = async () => {
+    if (!userId) return;
+    try {
+      const res = await axios.get(`/attendance/status?userId=${userId}`);
+      setAttendanceStatus(res.data?.data || null);
+    } catch (err) {
+      console.error("Failed to fetch attendance status:", err);
+      setAttendanceStatus({
+        status: "CHECKED_OUT",
+        checkedInAt: null,
+        checkedOutAt: null,
+        workingHours: null,
+        isBreak: false,
+        onBreak: false,
+      });
+    }
+  };
+
+  const fetchAttendanceHistory = async () => {
+    if (!userId) return;
+    try {
+      setLoadingAttendance(true);
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const params: Record<string, string> = {
+        userId,
+        from: thirtyDaysAgo.toISOString(),
+        limit: "100",
+      };
+
+      const res = await axios.get("/attendance", { params });
+      const records =
+        res.data.data?.records ||
+        res.data.records ||
+        res.data.data ||
+        [];
+
+      setAttendanceHistory(Array.isArray(records) ? records : []);
+    } catch (err) {
+      console.error("Failed to load attendance history:", err);
+      setAttendanceHistory([]);
+    } finally {
+      setLoadingAttendance(false);
+    }
+  };
+
   useEffect(() => {
     if (!isAuthenticated) {
       router.push("/login");
@@ -179,6 +236,7 @@ export default function UserProfilePage() {
 
     if (userId) {
       fetchStatistics();
+      fetchAttendanceStatus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, router, userId, timeRange, customStartDate, customEndDate]);
@@ -305,21 +363,53 @@ export default function UserProfilePage() {
                     {stats.userName.charAt(0).toUpperCase()}
                   </span>
                 </div>
-                <div>
+                <div className="flex-1">
                   <h2 className="text-2xl font-bold text-white">{stats.userName}</h2>
                   <p className="text-gray-400">{stats.userEmail}</p>
-                  <span className="inline-block mt-2 px-3 py-1 text-xs font-semibold rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                    {stats.userRole}
-                  </span>
+                  <div className="flex items-center gap-3 mt-2">
+                    <span className="inline-block px-3 py-1 text-xs font-semibold rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      {stats.userRole}
+                    </span>
+                    {attendanceStatus && (
+                      <>
+                        {attendanceStatus.status === "CHECKED_IN" ? (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold border border-green-500/50">
+                            <LogIn className="h-3 w-3" />
+                            Checked In
+                            {attendanceStatus.checkedInAt && (
+                              <span className="text-xs text-gray-400 ml-1">
+                                since {new Date(attendanceStatus.checkedInAt).toLocaleTimeString()}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-gray-500/20 text-gray-300 text-xs font-semibold border border-gray-500/50">
+                            <LogOut className="h-3 w-3" />
+                            Checked Out
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
                   {canEdit() && (
                     <button
-                      className="ml-4 px-4 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
+                      className="mt-3 px-4 py-1 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition"
                       onClick={openEditModal}
                     >
                       Edit User
                     </button>
                   )}
                 </div>
+                <button
+                  onClick={() => {
+                    fetchAttendanceHistory();
+                    setShowHistoryModal(true);
+                  }}
+                  className="px-4 py-2 glass-card rounded-xl border border-purple-500/20 hover:border-purple-500/50 transition-all flex items-center gap-2 text-white font-semibold"
+                >
+                  <History className="h-4 w-4" />
+                  View History
+                </button>
               </div>
             </motion.div>
       {/* Edit User Modal */}
@@ -487,6 +577,116 @@ export default function UserProfilePage() {
             </div>
           </>
         )}
+
+        {/* Attendance History Modal */}
+        <AnimatePresence>
+          {showHistoryModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+              onClick={() => setShowHistoryModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+                className="glass-card rounded-2xl border border-purple-500/20 p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+              >
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h2 className="text-2xl font-bold text-white">Check-in History</h2>
+                    <p className="text-sm text-gray-400 mt-1">{stats?.userName}</p>
+                  </div>
+                  <button
+                    onClick={() => setShowHistoryModal(false)}
+                    className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                  >
+                    <X className="h-5 w-5 text-gray-400" />
+                  </button>
+                </div>
+
+                {loadingAttendance ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="animate-spin rounded-full h-12 w-12 border-4 border-purple-500 border-t-transparent" />
+                  </div>
+                ) : attendanceHistory.length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">No check-in history found.</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead>
+                        <tr className="text-xs text-gray-400 border-b border-purple-500/20">
+                          <th className="py-3 pr-4">Date</th>
+                          <th className="py-3 pr-4">Check-in</th>
+                          <th className="py-3 pr-4">Check-out</th>
+                          <th className="py-3 pr-4">Hours</th>
+                          <th className="py-3 pr-4">Status</th>
+                          <th className="py-3 pr-4">Location</th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-sm text-gray-200">
+                        {attendanceHistory.map((record) => (
+                          <tr
+                            key={record.id}
+                            className="border-b border-purple-500/10 hover:bg-white/5 transition-colors"
+                          >
+                            <td className="py-3 pr-4">
+                              {new Date(record.checkedInAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {new Date(record.checkedInAt).toLocaleTimeString()}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {record.checkedOutAt
+                                ? new Date(record.checkedOutAt).toLocaleTimeString()
+                                : "-"}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {record.workingHours
+                                ? `${record.workingHours.toFixed(2)}h`
+                                : "-"}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {record.status === "CHECKED_IN" ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-green-500/20 text-green-300 text-xs font-semibold border border-green-500/50">
+                                  <CheckCircle className="h-3 w-3" />
+                                  Checked In
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-500/20 text-gray-300 text-xs font-semibold border border-gray-500/50">
+                                  Checked Out
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 pr-4">
+                              {record.locationText ? (
+                                <span className="text-xs text-gray-400">{record.locationText}</span>
+                              ) : record.latitude && record.longitude ? (
+                                <a
+                                  href={`https://www.google.com/maps?q=${record.latitude},${record.longitude}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-purple-400 hover:underline"
+                                >
+                                  View on map
+                                </a>
+                              ) : (
+                                <span className="text-xs text-gray-500">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );

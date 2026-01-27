@@ -15,6 +15,8 @@ import {
   AlertCircle,
   Sparkles,
   Shield,
+  Clock,
+  LogIn,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -24,6 +26,7 @@ import { useEffect, useState, useRef } from "react";
 import axios from "@/lib/axios";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { useNotificationStore } from "@/store/notificationStore";
+import { AttendanceCurrentStatus } from "@/types/attendance";
 
 export default function Header() {
   const { user, workspace, logout, updateWorkspace } = useAuthStore();
@@ -39,17 +42,56 @@ export default function Header() {
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = getUnreadCount();
   const [isCheckingAttendance, setIsCheckingAttendance] = useState(false);
-  const [checkedInToday, setCheckedInToday] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [attendanceStatus, setAttendanceStatus] = useState<AttendanceCurrentStatus | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
 
-  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const fetchAttendanceStatus = async () => {
+    try {
+      setIsLoadingStatus(true);
+      const res = await axios.get("/attendance/status");
+      if (res.data?.success && res.data?.data) {
+        setAttendanceStatus(res.data.data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch attendance status:", err);
+    } finally {
+      setIsLoadingStatus(false);
+    }
+  };
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const last = localStorage.getItem("attendanceCheckedAt");
-    if (last === todayKey()) {
-      setCheckedInToday(true);
+    if (user) {
+      fetchAttendanceStatus();
     }
-  }, []);
+  }, [user]);
+
+  // Listen for socket events for real-time updates
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const socket = (window as { socket?: { on: (event: string, handler: (data: { data?: { userId?: string } }) => void) => void; off: (event: string, handler: (data: { data?: { userId?: string } }) => void) => void } }).socket;
+    if (!socket) return;
+
+    const handleCheckedIn = (data: { data?: { userId?: string } }) => {
+      if (data.data?.userId === user?.id) {
+        fetchAttendanceStatus();
+      }
+    };
+
+    const handleCheckedOut = (data: { data?: { userId?: string } }) => {
+      if (data.data?.userId === user?.id) {
+        fetchAttendanceStatus();
+      }
+    };
+
+    socket.on("attendance:checked_in", handleCheckedIn);
+    socket.on("attendance:checked_out", handleCheckedOut);
+
+    return () => {
+      socket.off("attendance:checked_in", handleCheckedIn);
+      socket.off("attendance:checked_out", handleCheckedOut);
+    };
+  }, [user]);
 
   const handleLogout = () => {
     disconnectSocket();
@@ -124,10 +166,7 @@ export default function Header() {
         message: alreadyCheckedInToday ? "Already checked in today." : "Checked in successfully.",
         duration: 4000,
       });
-      if (!alreadyCheckedInToday && typeof window !== "undefined") {
-        localStorage.setItem("attendanceCheckedAt", todayKey());
-      }
-      setCheckedInToday(true);
+      await fetchAttendanceStatus();
     } catch (err: unknown) {
       const { message } = (await import("@/utils/apiError")).parseApiError(err);
       addNotification({
@@ -138,6 +177,78 @@ export default function Header() {
       });
     } finally {
       setIsCheckingAttendance(false);
+      setShowUserMenu(false);
+    }
+  };
+
+  const handleAttendanceCheckOut = async () => {
+    try {
+      setIsCheckingOut(true);
+      addNotification({
+        type: "info",
+        title: "Attendance",
+        message: "Checking out...",
+        duration: 3000,
+      });
+
+      let payload: { latitude?: number; longitude?: number; accuracy?: number; locationText?: string } = {};
+
+      // Attempt geolocation first; fall back to no-location check-out
+      if ("geolocation" in navigator) {
+        try {
+          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 8000,
+              maximumAge: 0,
+            });
+          });
+          const { latitude, longitude, accuracy } = position.coords;
+          payload = { latitude, longitude, accuracy };
+        } catch {
+          addNotification({
+            type: "info",
+            title: "Attendance",
+            message: "Location not available; checking out without location.",
+            duration: 4000,
+          });
+          const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+          if (note && note.trim()) {
+            payload.locationText = note.trim();
+          }
+        }
+      } else {
+        addNotification({
+          type: "info",
+          title: "Attendance",
+          message: "Geolocation unsupported; checking out without location.",
+          duration: 4000,
+        });
+        const note = typeof window !== "undefined" ? window.prompt("Add a location note (optional):") : "";
+        if (note && note.trim()) {
+          payload.locationText = note.trim();
+        }
+      }
+
+      const res = await axios.post("/attendance/check-out", payload);
+      const workingHours = res.data?.data?.workingHours;
+      addNotification({
+        type: "success",
+        title: "Attendance",
+        message: `Checked out successfully.${workingHours ? ` Worked ${workingHours.toFixed(2)} hours.` : ""}`,
+        duration: 5000,
+      });
+      await fetchAttendanceStatus();
+    } catch (err: unknown) {
+      const { message } = (await import("@/utils/apiError")).parseApiError(err);
+      addNotification({
+        type: "error",
+        title: "Attendance",
+        message: message || "Failed to check out attendance.",
+        duration: 5000,
+      });
+    } finally {
+      setIsCheckingOut(false);
       setShowUserMenu(false);
     }
   };
@@ -398,20 +509,60 @@ export default function Header() {
                         <span>Login Logs</span>
                       </Link>
                       <div className="border-t border-purple-500/20 my-1" />
-                      <button
-                        onClick={handleAttendanceCheckIn}
-                        className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        disabled={isCheckingAttendance}
-                      >
-                        <CheckCircle className="h-4 w-4" />
-                        <span>
-                          {isCheckingAttendance
-                            ? "Checking in..."
-                            : checkedInToday
-                            ? "Checked in today"
-                            : "Check in attendance"}
-                        </span>
-                      </button>
+                      {/* Attendance Status Display */}
+                      {attendanceStatus && (
+                        <div className="px-4 py-2 mb-2">
+                          <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+                            {attendanceStatus.status === "CHECKED_IN" ? (
+                              <>
+                                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+                                <span>Checked In</span>
+                                {attendanceStatus.checkedInAt && (
+                                  <span className="ml-auto">
+                                    {new Date(attendanceStatus.checkedInAt).toLocaleTimeString()}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <>
+                                <div className="w-2 h-2 bg-gray-400 rounded-full" />
+                                <span>Checked Out</span>
+                              </>
+                            )}
+                          </div>
+                          {attendanceStatus.status === "CHECKED_IN" && attendanceStatus.checkedInAt && (
+                            <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-500 mt-1">
+                              <Clock className="h-3 w-3" />
+                              <span>
+                                {(() => {
+                                  const hours = (Date.now() - new Date(attendanceStatus.checkedInAt).getTime()) / (1000 * 60 * 60);
+                                  return `${hours.toFixed(1)}h`;
+                                })()}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {/* Check In/Out Buttons */}
+                      {attendanceStatus?.status === "CHECKED_IN" ? (
+                        <button
+                          onClick={handleAttendanceCheckOut}
+                          className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={isCheckingOut || isLoadingStatus}
+                        >
+                          <LogOut className="h-4 w-4" />
+                          <span>{isCheckingOut ? "Checking out..." : "Check out attendance"}</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleAttendanceCheckIn}
+                          className="flex items-center gap-3 w-full px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={isCheckingAttendance || isLoadingStatus}
+                        >
+                          <LogIn className="h-4 w-4" />
+                          <span>{isCheckingAttendance ? "Checking in..." : "Check in attendance"}</span>
+                        </button>
+                      )}
                       <div className="border-t border-purple-500/20 my-1" />
                       <button
                         onClick={handlePasswordChange}

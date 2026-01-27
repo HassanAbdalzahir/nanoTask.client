@@ -12,17 +12,27 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  Shield,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { motion, AnimatePresence } from "framer-motion";
 
-const navLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: Home },
-  { href: "/users", label: "Users", icon: Users },
-  { href: "/tasks", label: "Tasks", icon: ClipboardList },
-  { href: "/announcements", label: "Announcements", icon: Bell },
-  { href: "/forms", label: "Forms", icon: FileText },
-];
+const getNavLinks = (userRole?: string) => {
+  const baseLinks = [
+    { href: "/dashboard", label: "Dashboard", icon: Home },
+    { href: "/users", label: "Users", icon: Users },
+    { href: "/tasks", label: "Tasks", icon: ClipboardList },
+    { href: "/announcements", label: "Announcements", icon: Bell },
+    { href: "/forms", label: "Forms", icon: FileText },
+  ];
+
+  // Add Activity Logs only for CEO
+  if (userRole === "CEO") {
+    return [...baseLinks, { href: "/activity-logs", label: "Activity Logs", icon: Shield }];
+  }
+
+  return baseLinks;
+};
 
 export default function AppDrawer() {
   const [open, setOpen] = useState(true);
@@ -110,7 +120,7 @@ export default function AppDrawer() {
       {/* Navigation */}
       <nav className="flex-1 py-4 px-2 overflow-y-auto">
         <div className="flex flex-col gap-1">
-          {navLinks.map((link) => {
+          {getNavLinks(user?.role).map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href || pathname?.startsWith(link.href + "/");
             

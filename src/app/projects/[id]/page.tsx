@@ -9,7 +9,9 @@ import { useAuthStore } from "@/store/authStore";
 import { useNotificationStore } from "@/store/notificationStore";
 import { Project } from "@/types/project";
 import { Task } from "@/types/task";
-import TaskCard from "@/components/TaskCard";
+import TaskTable from "@/components/TaskTable";
+import KanbanBoard from "@/components/KanbanBoard";
+import { User, LayoutGrid, Table2 } from "lucide-react";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
@@ -42,6 +44,7 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
   const [projectId, setProjectId] = useState("");
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [allTasks, setAllTasks] = useState<Task[]>([]); // Store all tasks before filtering
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -50,6 +53,8 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
   const [deadlineTo, setDeadlineTo] = useState("");
   const [assignedToId, setAssignedToId] = useState("");
   const [createdById, setCreatedById] = useState("");
+  const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+  const [viewMode, setViewMode] = useState<"kanban" | "table">("kanban");
 
   const [filterUsers, setFilterUsers] = useState<UserLike[]>([]);
 
@@ -131,7 +136,9 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
       const res = await axios.get(`/projects/${projectId}`, { params: queryParams });
       const proj = res.data.data?.project || res.data.project || res.data;
       setProject(proj);
-      setTasks(Array.isArray(proj?.tasks) ? proj.tasks : []);
+      const fetchedTasks = Array.isArray(proj?.tasks) ? proj.tasks : [];
+      setAllTasks(fetchedTasks);
+      // Tasks will be filtered by useEffect when selectedUserIds changes
     } catch (err: unknown) {
       const { message } = parseApiError(err);
       setError(message || "Failed to load project");
@@ -144,11 +151,43 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [projectId, queryParams, addNotification]);
+  }, [projectId, queryParams, selectedUserIds, addNotification]);
 
   useEffect(() => {
     fetchProject();
   }, [fetchProject]);
+
+  // Filter tasks by selected users
+  useEffect(() => {
+    if (selectedUserIds.size === 0) {
+      // Show all tasks if no users selected
+      setTasks(allTasks);
+    } else {
+      // Filter tasks by selected users - handle both old and new multi-assignment format
+      const filtered = allTasks.filter((task: Task) => {
+        // Handle new format: assignees array
+        if (task.assignees && task.assignees.length > 0) {
+          return task.assignees.some((assignee) => 
+            selectedUserIds.has(assignee.userId || assignee.user?.id || "")
+          );
+        }
+        // Handle old format: assignedTo (single or array)
+        const assignedTo = task.assignedTo;
+        if (Array.isArray(assignedTo)) {
+          return assignedTo.some((user) => {
+            const userId = (user as UserLike).id || (user as UserLike)._id;
+            return userId && selectedUserIds.has(userId);
+          });
+        }
+        if (assignedTo) {
+          const assignedToId = (assignedTo as UserLike).id || (assignedTo as UserLike)._id;
+          return assignedToId && selectedUserIds.has(assignedToId);
+        }
+        return false;
+      });
+      setTasks(filtered);
+    }
+  }, [selectedUserIds, allTasks]);
 
   if (!isAuthenticated) return null;
 
@@ -160,16 +199,130 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
           {project?.description && <p className="text-gray-300 mt-2">{project.description}</p>}
         </div>
         <button
-          onClick={() => router.push("/projects")}
+          onClick={() => router.back()}
           className="px-4 py-2 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
         >
           Back
         </button>
       </div>
 
+      {/* User Filter Cards */}
+      {project && allTasks.length > 0 && (
+        <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
+          <h2 className="text-lg font-bold text-white mb-4">Filter by Assignee</h2>
+          <div className="flex flex-wrap gap-3">
+            {(() => {
+              // Get unique users from all tasks (not filtered) - handle both old and new multi-assignment format
+              const usersWithTasks = new Map<string, UserLike & { taskCount: number }>();
+              allTasks.forEach((task: Task) => {
+                // Handle new format: assignees array
+                if (task.assignees && task.assignees.length > 0) {
+                  task.assignees.forEach((assignee) => {
+                    const userId = assignee.userId || assignee.user?.id || "";
+                    if (userId) {
+                      if (!usersWithTasks.has(userId)) {
+                        usersWithTasks.set(userId, {
+                          id: userId,
+                          _id: userId,
+                          name: assignee.user?.name || "Unknown",
+                          email: assignee.user?.email,
+                          taskCount: 0,
+                        });
+                      }
+                      usersWithTasks.get(userId)!.taskCount++;
+                    }
+                  });
+                } else {
+                  // Handle old format: assignedTo (single or array)
+                  const assignedTo = task.assignedTo;
+                  if (Array.isArray(assignedTo)) {
+                    assignedTo.forEach((user) => {
+                      const userId = (user as UserLike).id || (user as UserLike)._id || "";
+                      if (userId) {
+                        if (!usersWithTasks.has(userId)) {
+                          usersWithTasks.set(userId, {
+                            id: userId,
+                            _id: userId,
+                            name: (user as UserLike).name || "Unknown",
+                            email: (user as UserLike).email,
+                            taskCount: 0,
+                          });
+                        }
+                        usersWithTasks.get(userId)!.taskCount++;
+                      }
+                    });
+                  } else if (assignedTo) {
+                    const userId = (assignedTo as UserLike).id || (assignedTo as UserLike)._id || "";
+                    if (userId) {
+                      if (!usersWithTasks.has(userId)) {
+                        usersWithTasks.set(userId, {
+                          id: userId,
+                          _id: userId,
+                          name: (assignedTo as UserLike).name || "Unknown",
+                          email: (assignedTo as UserLike).email,
+                          taskCount: 0,
+                        });
+                      }
+                      usersWithTasks.get(userId)!.taskCount++;
+                    }
+                  }
+                }
+              });
+              
+              return Array.from(usersWithTasks.values()).map((user) => {
+                const userId = user.id || user._id || "";
+                const isSelected = selectedUserIds.has(userId);
+                
+                return (
+                  <motion.button
+                    key={userId}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => {
+                      const newSelected = new Set(selectedUserIds);
+                      if (isSelected) {
+                        newSelected.delete(userId);
+                      } else {
+                        newSelected.add(userId);
+                      }
+                      setSelectedUserIds(newSelected);
+                    }}
+                    className={`px-4 py-3 rounded-xl border-2 transition-all flex items-center gap-2 ${
+                      isSelected
+                        ? "bg-gradient-to-r from-purple-600 to-blue-600 border-purple-500 text-white shadow-lg"
+                        : "glass-card border-purple-500/30 text-white hover:border-purple-500/50"
+                    }`}
+                  >
+                    <div className={`p-2 rounded-lg ${isSelected ? "bg-white/20" : "bg-purple-500/20"}`}>
+                      <User className="h-4 w-4" />
+                    </div>
+                    <div className="text-left">
+                      <div className="font-semibold text-sm">{user.name}</div>
+                      <div className={`text-xs ${isSelected ? "text-white/80" : "text-gray-400"}`}>
+                        {user.taskCount} task{user.taskCount !== 1 ? "s" : ""}
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              });
+            })()}
+            {selectedUserIds.size > 0 && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setSelectedUserIds(new Set())}
+                className="px-4 py-3 rounded-xl glass-card border-2 border-red-500/30 text-red-300 hover:border-red-500/50 transition-all text-sm font-semibold"
+              >
+                Clear Selection
+              </motion.button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="glass-card rounded-2xl border border-purple-500/20 p-6">
-        <h2 className="text-lg font-bold text-white mb-4">Filters</h2>
+        <h2 className="text-lg font-bold text-white mb-4">Advanced Filters</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs text-gray-400 mb-1">Deadline from</label>
@@ -231,6 +384,7 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
               setDeadlineTo("");
               setAssignedToId("");
               setCreatedById("");
+              setSelectedUserIds(new Set());
             }}
             className="px-4 py-2 glass-card rounded-xl text-white font-semibold border border-purple-500/30 hover:border-purple-500/50 transition-all"
           >
@@ -245,6 +399,37 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
         </div>
       </div>
 
+      {/* View Mode Toggle */}
+      <div className="flex items-center justify-between">
+        <div className="glass-card rounded-xl border border-purple-500/20 p-1 inline-flex gap-1">
+          <button
+            onClick={() => setViewMode("kanban")}
+            className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all flex items-center gap-2 ${
+              viewMode === "kanban"
+                ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+            Kanban
+          </button>
+          <button
+            onClick={() => setViewMode("table")}
+            className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all flex items-center gap-2 ${
+              viewMode === "table"
+                ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Table2 className="h-4 w-4" />
+            Table
+          </button>
+        </div>
+        <div className="text-sm text-gray-400">
+          {tasks.length} task{tasks.length !== 1 ? "s" : ""}
+        </div>
+      </div>
+
       {/* Content */}
       {isLoading ? (
         <div className="flex items-center justify-center py-16">
@@ -254,32 +439,25 @@ export default function ProjectDetailPage({ params }: ProjectDetailPageProps) {
         <div className="glass-card border-2 border-red-500/40 rounded-2xl p-5 bg-red-500/10">
           <p className="text-sm text-red-300">{error}</p>
         </div>
+      ) : tasks.length === 0 ? (
+        <div className="glass-card rounded-2xl border border-purple-500/20 p-12 text-center">
+          <p className="text-gray-400 text-lg">No tasks found for these filters.</p>
+        </div>
+      ) : viewMode === "kanban" ? (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full"
+        >
+          <KanbanBoard tasks={tasks} projectId={projectId} onTaskUpdate={fetchProject} />
+        </motion.div>
       ) : (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="glass-card rounded-2xl border border-purple-500/20 p-6"
         >
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-white">Tasks</h2>
-            <div className="text-sm text-gray-400">{tasks.length} tasks</div>
-          </div>
-          {tasks.length === 0 ? (
-            <div className="text-center py-12 text-gray-400">No tasks found for these filters.</div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {tasks.map((t, idx) => (
-                <motion.div
-                  key={(t.id || t._id || String(idx)) as string}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.03 }}
-                >
-                  <TaskCard task={t} />
-                </motion.div>
-              ))}
-            </div>
-          )}
+          <TaskTable tasks={tasks} />
         </motion.div>
       )}
     </div>
