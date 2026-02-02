@@ -21,7 +21,7 @@ export async function proxyToBackend(
     process.env.NEXT_PUBLIC_BACKEND_URL || // Fallback to client-side
     (typeof process !== 'undefined' && process.env.NODE_ENV === 'production' 
       ? 'http://backend:3100' // Docker service name (fallback)
-      : 'http://localhost:3100'); // Local development (correct port)
+      : 'http://localhost:4000'); // Local development (correct port - backend runs on 4000)
   const url = `${backendUrl}${endpoint}`;
   
   // Log for debugging in development

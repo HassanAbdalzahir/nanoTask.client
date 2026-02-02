@@ -900,6 +900,219 @@ export default function FormsIndexPage() {
     }
   };
 
+  const handlePrintForm = () => {
+    if (!formDetail) return;
+
+    // Create a print-friendly HTML content
+    const printContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${formDetail.title || 'Form Submission'}</title>
+          <style>
+            @media print {
+              @page {
+                margin: 1cm;
+                size: A4;
+              }
+              body {
+                margin: 0;
+                padding: 20px;
+                font-family: Arial, sans-serif;
+                font-size: 12pt;
+                color: #000;
+                background: #fff;
+              }
+              .no-print {
+                display: none !important;
+              }
+            }
+            body {
+              font-family: Arial, sans-serif;
+              max-width: 800px;
+              margin: 0 auto;
+              padding: 20px;
+              color: #000;
+              background: #fff;
+            }
+            .header {
+              border-bottom: 3px solid #000;
+              padding-bottom: 15px;
+              margin-bottom: 30px;
+            }
+            .header h1 {
+              margin: 0 0 10px 0;
+              font-size: 24pt;
+              color: #000;
+            }
+            .header-info {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 15px;
+              margin-top: 15px;
+              font-size: 10pt;
+            }
+            .info-item {
+              margin: 5px 0;
+            }
+            .info-label {
+              font-weight: bold;
+              display: inline-block;
+              min-width: 120px;
+            }
+            .description {
+              margin: 20px 0;
+              padding: 15px;
+              background: #f5f5f5;
+              border-left: 4px solid #6366f1;
+              font-style: italic;
+            }
+            .questions-section {
+              margin-top: 30px;
+            }
+            .questions-section h2 {
+              font-size: 18pt;
+              margin-bottom: 20px;
+              border-bottom: 2px solid #000;
+              padding-bottom: 10px;
+            }
+            .question-item {
+              margin-bottom: 25px;
+              page-break-inside: avoid;
+              border: 1px solid #ddd;
+              padding: 15px;
+              background: #fafafa;
+            }
+            .question-title {
+              font-weight: bold;
+              font-size: 12pt;
+              margin-bottom: 8px;
+              color: #000;
+            }
+            .question-type {
+              font-size: 9pt;
+              color: #666;
+              margin-bottom: 10px;
+            }
+            .answer-label {
+              font-weight: bold;
+              font-size: 10pt;
+              margin-top: 10px;
+              margin-bottom: 5px;
+              color: #333;
+            }
+            .answer-content {
+              padding: 10px;
+              background: #fff;
+              border: 1px solid #ccc;
+              min-height: 50px;
+              white-space: pre-wrap;
+              word-wrap: break-word;
+            }
+            .file-link {
+              display: block;
+              margin: 5px 0;
+              color: #6366f1;
+              text-decoration: underline;
+            }
+            .footer {
+              margin-top: 40px;
+              padding-top: 20px;
+              border-top: 2px solid #000;
+              text-align: center;
+              font-size: 9pt;
+              color: #666;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>${formDetail.title || 'Form Submission'}</h1>
+            <div class="header-info">
+              <div>
+                <div class="info-item">
+                  <span class="info-label">Submitted by:</span>
+                  ${formDetail.responder?.name || formDetail.responder?.email || user?.name || 'Unknown'}
+                  ${formDetail.responder?.email && formDetail.responder?.email !== user?.email ? ` (${formDetail.responder.email})` : ''}
+                </div>
+                <div class="info-item">
+                  <span class="info-label">Submitted on:</span>
+                  ${formDetail.respondedAt ? new Date(formDetail.respondedAt).toLocaleString() : 'N/A'}
+                </div>
+              </div>
+              <div>
+                ${formDetail.createdBy ? `
+                <div class="info-item">
+                  <span class="info-label">Form created by:</span>
+                  ${formDetail.createdBy.name || formDetail.createdBy.email || 'Unknown'}
+                </div>
+                ` : ''}
+                <div class="info-item">
+                  <span class="info-label">Form created:</span>
+                  ${new Date(formDetail.createdAt).toLocaleString()}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          ${formDetail.description ? `
+          <div class="description">
+            ${formDetail.description}
+          </div>
+          ` : ''}
+          
+          <div class="questions-section">
+            <h2>Questions & Answers</h2>
+            ${formDetail.questions && formDetail.questions.length > 0 ? formDetail.questions.map((q: Question, i: number) => {
+              const submittedAnswer: ResponseItem | undefined = Array.isArray(formDetail.submittedResponse) 
+                ? formDetail.submittedResponse.find((r: unknown) => {
+                    const response = r as ResponseItem;
+                    return response.questionIndex === i || response.question === (q.label || q.question);
+                  }) as ResponseItem | undefined
+                : undefined;
+              
+              const fileUrls = submittedAnswer?.fileUrls || [];
+              const answerText = submittedAnswer?.answer || 'No answer provided';
+              
+              return `
+                <div class="question-item">
+                  <div class="question-title">${i + 1}. ${q.label || q.question || `Question ${i + 1}`}</div>
+                  ${q.type ? `<div class="question-type">Type: ${q.type}</div>` : ''}
+                  <div class="answer-label">Answer:</div>
+                  <div class="answer-content">
+                    ${fileUrls.length > 0 ? `
+                      ${fileUrls.map((url: string) => `<a href="${url}" class="file-link">${url}</a>`).join('')}
+                      ${answerText && answerText !== `[${fileUrls.length} file(s) uploaded]` ? `<div style="margin-top: 10px;">${answerText}</div>` : ''}
+                    ` : answerText}
+                  </div>
+                </div>
+              `;
+            }).join('') : '<p>No questions found.</p>'}
+          </div>
+          
+          <div class="footer">
+            <p>Generated on ${new Date().toLocaleString()}</p>
+            <p>NanoTask Form Submission Report</p>
+          </div>
+        </body>
+      </html>
+    `;
+
+    // Open print window
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(printContent);
+      printWindow.document.close();
+      
+      // Wait for content to load, then print
+      printWindow.onload = () => {
+        setTimeout(() => {
+          printWindow.print();
+        }, 250);
+      };
+    }
+  };
+
   // ScheduledFormCard component
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ScheduledFormCard = ({ form, onToggle, onReschedule }: { form: any; onToggle: (isActive: boolean) => void; onReschedule: () => void }) => {
@@ -1348,13 +1561,25 @@ export default function FormsIndexPage() {
                     </div>
                   )}
                   
-                  {formViewContext === 'submitted-subtree' && formDetail.submittedResponse && (
+                  {(formViewContext === 'submitted-subtree' || formDetail.submittedResponse) && formDetail.submittedResponse && (
                     <div className="mb-4 p-4 bg-green-900/20 border border-green-600/50 rounded-lg">
-                      <div className="flex items-center gap-2 mb-2">
-                        <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span className="font-semibold text-green-300">Submitted</span>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                          <span className="font-semibold text-green-300">Submitted</span>
+                        </div>
+                        <button
+                          onClick={handlePrintForm}
+                          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors shadow-md hover:shadow-lg"
+                          title="Print form as PDF"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                          </svg>
+                          Print PDF
+                        </button>
                       </div>
                       <div className="space-y-1 text-sm text-green-200/80">
                         <p>
