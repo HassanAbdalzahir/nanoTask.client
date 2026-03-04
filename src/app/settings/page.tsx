@@ -40,6 +40,7 @@ export default function SettingsPage() {
   const [phases, setPhases] = useState<TaskPhase[]>([]);
   const [isLoadingPhases, setIsLoadingPhases] = useState(false);
   const [isCreatingPhase, setIsCreatingPhase] = useState(false);
+  const [isSavingPhase, setIsSavingPhase] = useState(false);
   const [editingPhaseId, setEditingPhaseId] = useState<string | null>(null);
   const [draggedPhaseId, setDraggedPhaseId] = useState<string | null>(null);
   const [phaseForm, setPhaseForm] = useState({
@@ -300,7 +301,7 @@ export default function SettingsPage() {
     }
 
     try {
-      setIsCreatingPhase(true);
+      setIsSavingPhase(true);
       // Calculate next order value to avoid duplicates
       const maxOrder = phases.length > 0 ? Math.max(...phases.map(p => p.order)) : -1;
       const nextOrder = maxOrder + 1;
@@ -332,7 +333,7 @@ export default function SettingsPage() {
         duration: 5000,
       });
     } finally {
-      setIsCreatingPhase(false);
+      setIsSavingPhase(false);
     }
   };
 
@@ -349,7 +350,7 @@ export default function SettingsPage() {
     }
 
     try {
-      setIsCreatingPhase(true);
+      setIsSavingPhase(true);
       const response = await axios.put(`/phases/${phaseId}`, {
         name: phaseForm.name.trim(),
         description: phaseForm.description.trim() || null,
@@ -376,7 +377,7 @@ export default function SettingsPage() {
         duration: 5000,
       });
     } finally {
-      setIsCreatingPhase(false);
+      setIsSavingPhase(false);
     }
   };
 
@@ -869,13 +870,13 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-3 pt-2">
                           <motion.button
                             onClick={() => editingPhaseId ? handleUpdatePhase(editingPhaseId) : handleCreatePhase()}
-                            disabled={isCreatingPhase}
+                            disabled={isSavingPhase}
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                             className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 rounded-lg text-white font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50"
                           >
                             <Save className="h-4 w-4" />
-                            {isCreatingPhase ? "Saving..." : editingPhaseId ? "Update Phase" : "Create Phase"}
+                            {isSavingPhase ? "Saving..." : editingPhaseId ? "Update Phase" : "Create Phase"}
                           </motion.button>
                           <button
                             onClick={editingPhaseId ? cancelEditing : () => setIsCreatingPhase(false)}
