@@ -39,7 +39,7 @@ export default function SettingsPage() {
   // Phases management state
   const [phases, setPhases] = useState<TaskPhase[]>([]);
   const [isLoadingPhases, setIsLoadingPhases] = useState(false);
-  const [isCreatingPhase, setIsCreatingPhase] = useState(false);
+  const [isPhaseFormOpen, setIsPhaseFormOpen] = useState(false);
   const [isSavingPhase, setIsSavingPhase] = useState(false);
   const [editingPhaseId, setEditingPhaseId] = useState<string | null>(null);
   const [draggedPhaseId, setDraggedPhaseId] = useState<string | null>(null);
@@ -321,7 +321,7 @@ export default function SettingsPage() {
           duration: 3000,
         });
         setPhaseForm({ name: "", description: "", color: "#8B5CF6" });
-        setIsCreatingPhase(false);
+        setIsPhaseFormOpen(false);
         fetchPhases();
       }
     } catch (error: unknown) {
@@ -792,7 +792,7 @@ export default function SettingsPage() {
                       <motion.button
                         onClick={() => {
                           setPhaseForm({ name: "", description: "", color: "#8B5CF6" });
-                          setIsCreatingPhase(true);
+                          setIsPhaseFormOpen(true);
                         }}
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
@@ -805,7 +805,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Create/Edit Form */}
-                  {(isCreatingPhase || editingPhaseId) && (
+                  {(isPhaseFormOpen || editingPhaseId) && (
                     <motion.div
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -816,7 +816,7 @@ export default function SettingsPage() {
                           {editingPhaseId ? "Edit Phase" : "Create New Phase"}
                         </h3>
                         <button
-                          onClick={editingPhaseId ? cancelEditing : () => setIsCreatingPhase(false)}
+                          onClick={editingPhaseId ? cancelEditing : () => setIsPhaseFormOpen(false)}
                           className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                         >
                           <X className="h-5 w-5" />
@@ -879,7 +879,7 @@ export default function SettingsPage() {
                             {isSavingPhase ? "Saving..." : editingPhaseId ? "Update Phase" : "Create Phase"}
                           </motion.button>
                           <button
-                            onClick={editingPhaseId ? cancelEditing : () => setIsCreatingPhase(false)}
+                            onClick={editingPhaseId ? cancelEditing : () => setIsPhaseFormOpen(false)}
                             className="px-6 py-2 bg-gray-200 dark:bg-white/10 rounded-lg text-gray-700 dark:text-gray-300 font-semibold hover:bg-gray-300 dark:hover:bg-white/20 transition-all"
                           >
                             Cancel
